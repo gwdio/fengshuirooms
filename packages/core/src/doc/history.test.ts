@@ -122,6 +122,20 @@ describe('History', () => {
     expect(h.value('a')).toBeUndefined()
   })
 
+  it('logs non-undoable batches without touching undo or redo', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.undo()
+    h.apply({
+      origin: 'local',
+      undoable: false,
+      changes: [{ collection: 't', id: 'n', value: { id: 'n' } as Entity }],
+    })
+    expect(h.history.canRedo()).toBe(true)
+    expect(h.history.canUndo()).toBe(false)
+    expect(h.history.log()).toHaveLength(3)
+  })
+
   it('does not offer remote changes for undo', () => {
     const h = setup()
     h.apply({ origin: 'remote', changes: [{ collection: 't', id: 'r', value: { id: 'r' } }] })

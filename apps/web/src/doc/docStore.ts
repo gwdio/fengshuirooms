@@ -56,13 +56,14 @@ export function applyBatch(batch: ChangeBatch): void {
 export function commitCollection<T extends Entity>(
   name: string,
   next: EntityMap<T> | readonly T[],
-  opts: { label?: string; origin?: ChangeOrigin } = {},
+  opts: { label?: string; origin?: ChangeOrigin; undoable?: false } = {},
 ): void {
   const prev = useDoc.getState().collections[name] ?? {}
   const nextMap = Array.isArray(next) ? toEntityMap(next as readonly T[]) : (next as EntityMap<T>)
   applyBatch({
     origin: opts.origin ?? 'local',
     label: opts.label,
+    ...(opts.undoable === false && { undoable: false as const }),
     changes: diffEntities(name, prev, nextMap),
   })
 }

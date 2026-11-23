@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
+import { useDoc } from '../doc/docStore.ts'
 import { setPlanName, useMeta } from '../doc/meta.ts'
+import { usePlanIndex } from '../persistence/planIndex.ts'
 import { useSidebar } from '../state/sidebarStore.ts'
 
 // Header: the open plan's name (click to rename) and the button that swaps the left sidebar to
@@ -47,39 +49,54 @@ export function PlanName() {
   )
 }
 
-/** Inline editor for the open plan's name. Enter or leaving the field saves; Escape cancels. */
-export function NameInput({
-  initial,
-  onDone,
-  className = 'w-full',
-}: {
-  initial: string
-  onDone: () => void
-  className?: string
-}) {
+/**
+ * Inline editor for the open plan's name. Enter or leaving the field saves; Escape cancels. A name
+ * another plan already uses (ignoring case and surrounding spaces) can't be saved: Enter keeps the
+ * field open with a message, and leaving the field cancels.
+ */
+export function NameInput({ initial, onDone }: { initial: string; onDone: () => void }) {
   const [value, setValue] = useState(initial)
   const cancelled = useRef(false)
+  const docId = useDoc((s) => s.docId)
+  const plans = usePlanIndex((s) => s.plans)
+  const key = (n: string) => n.trim().toLowerCase()
+  const taken = plans.some((p) => p.id !== docId && key(p.name) === key(value))
+
   return (
-    <input
-      autoFocus
-      aria-label="Plan name"
-      data-plan-name-input
-      className={`${className} rounded border border-teal-700 px-1 py-0.5 font-semibold outline-none`}
-      value={value}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setValue(e.target.value)}
-      // Form keys for this field only; the keyboard engine ignores typing in inputs.
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
-        if (e.key === 'Escape') {
-          cancelled.current = true
-          e.currentTarget.blur()
-        }
-      }}
-      onBlur={() => {
-        if (!cancelled.current) setPlanName(value)
-        onDone()
-      }}
-    />
+    <div className="relative">
+      <input
+        autoFocus
+        aria-label="Plan name"
+        aria-invalid={taken}
+        data-plan-name-input
+        className={`w-full rounded border px-1 py-0.5 font-semibold outline-none ${
+          taken ? 'border-red-500' : 'border-teal-700'
+        }`}
+        value={value}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setValue(e.target.value)}
+        // Form keys for this field only; the keyboard engine ignores typing in inputs.
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !taken) e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            cancelled.current = true
+            e.currentTarget.blur()
+          }
+        }}
+        onBlur={() => {
+          if (!cancelled.current && !taken) setPlanName(value)
+          onDone()
+        }}
+      />
+      {taken && (
+        <p
+          role="status"
+          data-plan-name-taken
+          className="absolute top-full left-0 z-20 mt-1 w-56 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 shadow"
+        >
+          Another plan is already called that.
+        </p>
+      )}
+    </div>
   )
 }

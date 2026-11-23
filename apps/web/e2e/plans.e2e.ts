@@ -86,7 +86,7 @@ describe('plan list', () => {
   it('each plan keeps its own undo history', async () => {
     await app.drawChain([24, 24], [96, 24])
     await newPlan('Other')
-    assert.equal(await canUndo(), true) // naming it is an undoable edit
+    assert.equal(await canUndo(), false) // naming a plan isn't an edit
     await closeMenu()
     await app.drawChain([24, 48], [96, 48])
     await switchTo('Untitled plan')
@@ -95,8 +95,33 @@ describe('plan list', () => {
     await switchTo('Other')
     await undo()
     assert.deepEqual(await app.walls(), [])
-    await undo() // the rename
-    assert.equal(await name(), 'Untitled plan 2')
+    assert.equal(await canUndo(), false)
+    assert.equal(await name(), 'Other')
+  })
+
+  it('renaming is not undoable, and a name another plan uses is refused', async () => {
+    await app.drawChain([24, 24], [96, 24])
+    await app.page.click('[data-plan-name]')
+    await typeName('Kitchen')
+    await undo() // undoes the wall, not the rename
+    assert.deepEqual(await app.walls(), [])
+    assert.equal(await name(), 'Kitchen')
+    await newPlan('kitchen ') // same name, different case and spacing
+    assert.ok(await app.page.$('[data-plan-name-taken]'))
+    assert.ok(await app.page.$('[data-plan-name-input]')) // Enter didn't save
+    await app.key('Escape')
+    assert.equal(await name(), 'Untitled plan')
+  })
+
+  it('an edit closes the plan list; selecting does not', async () => {
+    await app.drawChain([24, 24], [96, 24])
+    await app.key('v')
+    await openMenu()
+    await app.click(60, 24) // select the wall
+    assert.ok(await app.page.$('[data-plans-panel]'))
+    await app.key('Delete')
+    await app.page.waitForSelector('[data-palette="wall"]')
+    assert.equal(await app.page.$('[data-plans-panel]'), null)
   })
 
   it('switching back restores the view; a first visit frames the plan', async () => {

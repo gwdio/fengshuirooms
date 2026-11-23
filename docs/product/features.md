@@ -91,7 +91,8 @@ Toggleable overlay. Full spec in [visibility.md](visibility.md).
 - Auto-save to localStorage on every edit
 - Multiple plans per browser. The header shows the plan's name (fixed width; click to rename) and
   a **Plans** button that turns the left sidebar into the plan list: switch, rename, delete, or
-  start a new plan. Esc or × goes back to the elements.
+  start a new plan (at the top of the list). Esc, ×, or any edit to the design goes back to the
+  elements; selecting doesn't. Plan names are unique (ignoring case), and renaming isn't undoable.
 - Each plan keeps its undo history and view while you switch between plans. Opening a plan for the
   first time is the same as loading it fresh (empty history, plan framed). History and per-plan
   views are not saved yet: after a reload, history is empty

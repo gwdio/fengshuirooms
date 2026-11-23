@@ -39,6 +39,9 @@ for undo to work "as forward commits, like git history".
 
 - Undo and redo are persisted and (later) synced like any edit, with no special cases downstream.
 - History is in memory only. Reloading keeps the undone state but starts an empty history.
+- Batches marked `undoable: false` (plan housekeeping such as renaming) are logged but never
+  enter undo or redo. Because undo is whole-entity, undoing an edit to the same entity (e.g. a
+  units change, also on `meta`) is skipped once such a batch has changed it.
 - _Amended 2026-11-23 (plan list):_ "still exactly the value the edit gave it" is checked by
   content hash (`entityHash`), with object identity as a fast path, so undo survives re-reading a
   plan from storage. History still resets on `load`, but switching plans keeps each plan's

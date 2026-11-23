@@ -7,7 +7,8 @@ import { createPlan, deletePlan, openPlan } from '../persistence/plans.ts'
 import { useSidebar } from '../state/sidebarStore.ts'
 
 // The plan list, shown in the left sidebar in place of the elements panel (header "Plans" button).
-// Click a plan to switch to it; the list stays open until closed (×, Esc, or the header button).
+// Click a plan to switch to it. The list stays open until closed (×, Esc, the header button) or
+// until you edit the design.
 
 export function PlansPanel() {
   const { name } = useMeta()
@@ -46,6 +47,18 @@ export function PlansPanel() {
           onClick={close}
         >
           ×
+        </button>
+      </div>
+      <div className="border-b border-gray-200 p-2">
+        <button
+          type="button"
+          className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-left text-sm hover:bg-gray-100"
+          onClick={() => {
+            createPlan()
+            startRenaming()
+          }}
+        >
+          + New plan
         </button>
       </div>
       <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
@@ -94,18 +107,6 @@ export function PlansPanel() {
           )
         })}
       </ul>
-      <div className="border-t border-gray-200 p-2">
-        <button
-          type="button"
-          className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-left text-sm hover:bg-gray-100"
-          onClick={() => {
-            createPlan()
-            startRenaming()
-          }}
-        >
-          + New plan
-        </button>
-      </div>
     </aside>
   )
 }

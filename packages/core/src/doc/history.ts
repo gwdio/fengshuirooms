@@ -58,6 +58,7 @@ export class History {
     this.entries.push(entry)
     if (this.entries.length > MAX_ENTRIES) this.entries.shift()
 
+    if (batch.undoable === false) return // logged only; doesn't touch undo or redo
     if (batch.origin === 'local') {
       this.undoable.push(entry)
       this.redoable = [] // a new edit makes redo meaningless, as in any editor

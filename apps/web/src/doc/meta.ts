@@ -24,8 +24,12 @@ export function setUnits(units: Units): void {
   commitCollection(metaCollection.name, [{ ...getMeta(), units }], { label: 'Change units' })
 }
 
+/** Renaming is plan housekeeping, not a design edit, so it isn't undoable. */
 export function setPlanName(name: string): void {
   const trimmed = name.trim()
   if (trimmed === '' || trimmed === getMeta().name) return
-  commitCollection(metaCollection.name, [{ ...getMeta(), name: trimmed }], { label: 'Rename plan' })
+  commitCollection(metaCollection.name, [{ ...getMeta(), name: trimmed }], {
+    label: 'Rename plan',
+    undoable: false,
+  })
 }

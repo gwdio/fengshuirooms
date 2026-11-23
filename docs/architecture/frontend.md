@@ -59,8 +59,10 @@ roadmap "session persistence 2". A per-browser preference is a `LocalSetting` in
 
 The engine also creates and deletes plans and mirrors the stored index in
 `persistence/planIndex.ts`; the UI calls `persistence/plans.ts`. `panels/PlanName.tsx` is the
-header's fixed-width plan name (click to rename, an undoable "Rename plan" edit) and the **Plans**
-button, which swaps the left sidebar to `panels/PlansPanel.tsx` (`state/sidebarStore.ts`).
+header's fixed-width plan name (click to rename; names must be unique; the rename is committed with
+`undoable: false`, so it's saved but not in undo history) and the **Plans**
+button, which swaps the left sidebar to `panels/PlansPanel.tsx` (`state/sidebarStore.ts`). Any
+undoable `local`/`undo`/`redo` batch swaps it back to the elements.
 
 ## Editor tools
 
