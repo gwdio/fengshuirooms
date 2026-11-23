@@ -15,6 +15,17 @@ lean and write an ADR, or — if the lean looks wrong — stop and ask.
 | Product name / domain?                                    | "Space Planner" is a working title                                        | Phase 4 (domain) |
 | Run browser tests (`npm run e2e`) in CI?                  | Not yet (too slow for fast iteration); later only on merges to `main`     | Owner            |
 
+### Note: offline edits on both sides (for the collab question)
+
+Per-entity last-write-wins merges edits to _different_ entities cleanly, but when two people edit
+offline and reconnect: edits to the same entity silently lose one side (and "last" is arrival
+order at the server, not edit time); a late edit to a deleted entity brings it back (no
+tombstones); concurrent wall split/merge creates overlapping pieces with random ids (ADR-0011); and
+nothing queues offline batches yet. Undo stays safe (it skips entities whose content hash no longer
+matches). Likely fixes when Phase 6 starts: compare-and-set per entity using the replaced value's
+`entityHash`, delete tombstones, deterministic ids for derived wall pieces, and a small "they also
+changed these" conflict prompt.
+
 ## Explicitly deferred or rejected
 
 Window-light calculation · multi-floor / whole-house · hard collision detection · auto-layout / AI
