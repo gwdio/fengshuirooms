@@ -1,5 +1,6 @@
 import {
   clampScale,
+  createPlanMeta,
   META_ID,
   metaCollection,
   wallCollection,
@@ -11,6 +12,7 @@ import { useViewport } from './editor/viewport.ts'
 import { registerCollection } from './doc/collections.ts'
 import './doc/history.ts' // starts recording the change stream
 import { initPersistence } from './persistence/engine.ts'
+import { bindPlans } from './persistence/plans.ts'
 import { registerLocalSetting } from './persistence/localSettings.ts'
 import { isElementTool, useEditorStore, type ElementTool } from './state/editorStore.ts'
 
@@ -59,7 +61,14 @@ registerLocalSetting<Viewport>({
 
 initPanTool()
 
-initPersistence({
-  docName: (c) =>
-    (c[metaCollection.name]?.[META_ID] as PlanMeta | undefined)?.name ?? 'Untitled plan',
-})
+bindPlans(
+  initPersistence({
+    docName: (c) =>
+      (c[metaCollection.name]?.[META_ID] as PlanMeta | undefined)?.name ?? 'Untitled plan',
+    newDoc: (taken) => {
+      let name = 'Untitled plan'
+      for (let n = 2; taken.includes(name); n++) name = `Untitled plan ${n}`
+      return { [metaCollection.name]: { [META_ID]: createPlanMeta(name) } }
+    },
+  }),
+)

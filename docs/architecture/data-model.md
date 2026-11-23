@@ -37,6 +37,13 @@ Changes are batches of `{ collection, id, value | null }` with an origin (`local
   so a function that copies untouched entities would report them all as changed.
 - **Versioning is per collection.** Changing an entity's stored shape means bumping that
   `CollectionSpec.version` and adding a `migrations[oldVersion]` step. Never edit an existing step.
+- **Migrations go forward for the app, and must be reversible for the data.** It's a web app, so
+  everyone runs the latest version: an older app never has to read newer data, and there are no
+  forward-compatibility fields or downgrade paths in the app. But every migration must have a way
+  back, so a bad release's data can be rolled back: newer JSON can be turned into the previous
+  version. A down step may lose what the older version can't represent (e.g. doors become plain
+  wall), but it must produce valid older data. Down steps in code are a roadmap item; until then,
+  add one with each new migration.
 
 ## Stored form (browser)
 
@@ -49,6 +56,10 @@ Changes are batches of `{ collection, id, value | null }` with an origin (`local
 Reading drops invalid entities individually, keeps unknown or newer collections verbatim (and writes
 them back), and throws only if the data isn't a snapshot at all. localStorage keys are documented in
 [`apps/web/src/persistence/docStorage.ts`](../../apps/web/src/persistence/docStorage.ts).
+
+A browser keeps any number of plans (the plan menu lists them). Undo history and the viewport are
+**not** stored with a plan, and aren't persisted at all yet: history lives in memory for the open
+tab, and the view is one per-browser setting.
 
 ## Catalog (static, bundled)
 

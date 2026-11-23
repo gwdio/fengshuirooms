@@ -89,7 +89,11 @@ Toggleable overlay. Full spec in [visibility.md](visibility.md).
 ## Persistence
 
 - Auto-save to localStorage on every edit
-- Multiple plans per browser
+- Multiple plans per browser: the plan name in the header (click to rename) opens a menu to switch,
+  rename, delete, or start a new plan
+- Undo history follows its plan: switching to another plan and back keeps it, but the first edit
+  in another plan replaces it. History and the view are not saved yet: a reload starts with empty
+  history, and switching plans frames the plan instead of remembering where you were
 - Multiple layouts per plan (Option A vs Option B)
 - Annotations / sticky notes
 - Cloud save, anonymous-friendly — **V2**

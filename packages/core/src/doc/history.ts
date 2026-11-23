@@ -1,5 +1,6 @@
 import type { AppliedBatch, ChangeBatch, DocCollections, EntityChange } from './doc.ts'
 import { currentValues, invertChanges } from './doc.ts'
+import { entityHash } from './hash.ts'
 
 // Undo/redo as forward commits, like `git revert`. The log is append-only: undoing an edit applies
 // a new batch (origin 'undo') containing its inverse, and redoing applies the inverse of that undo
@@ -8,7 +9,12 @@ import { currentValues, invertChanges } from './doc.ts'
 //
 // Undo is selective: an entity is only reverted if it still holds exactly the value the original
 // edit gave it. If something else changed it since (later: another person), that entity is left
-// alone instead of being clobbered. If nothing in an edit can be reverted, it's skipped.
+// alone instead of being clobbered. If nothing in an edit can be reverted, it's skipped. "Exactly"
+// is by content hash, so it still holds after the document is re-read from storage (e.g. switching
+// to another plan and back), when every entity is a new object.
+//
+// History doesn't react to 'load' batches: which document a history belongs to, and when to clear
+// it, is up to the caller.
 
 export interface HistoryEntry {
   /** Position in the log (stable for the session). */
@@ -17,6 +23,8 @@ export interface HistoryEntry {
   label?: string
   changes: readonly EntityChange[]
   previous: AppliedBatch['previous']
+  /** entityHash of each change's value, to check it's still in place when reverting. */
+  hashes: readonly (number | null)[]
   /** For undo/redo entries: the entry this one reverted. */
   reverts?: number
   at: number
@@ -36,16 +44,14 @@ export class History {
 
   /** Call with every applied batch, in order. */
   record(batch: AppliedBatch): void {
-    if (batch.origin === 'load') {
-      this.clear()
-      return
-    }
+    if (batch.origin === 'load') return
     const entry: HistoryEntry = {
       seq: this.nextSeq++,
       origin: batch.origin,
       label: batch.label,
       changes: batch.changes,
       previous: batch.previous,
+      hashes: batch.changes.map((c) => entityHash(c.value)),
       reverts: this.reverting?.seq,
       at: Date.now(),
     }
@@ -126,7 +132,9 @@ export class History {
       const entry = stack.pop()!
       const current = currentValues(collections, entry.changes)
       // Only revert entities still exactly as this entry left them.
-      const keep = entry.changes.map((c, i) => current[i] === c.value)
+      const keep = entry.changes.map(
+        (c, i) => current[i] === c.value || entityHash(current[i]) === entry.hashes[i],
+      )
       const changes = entry.changes.filter((_, i) => keep[i])
       const previous = entry.previous.filter((_, i) => keep[i])
       if (changes.length === 0) continue // everything was changed since; nothing to revert

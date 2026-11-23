@@ -12,6 +12,7 @@ import { useNoticeStore } from '../state/noticeStore.ts'
 import { DocStorage, memoryStorage } from './docStorage.ts'
 import { initPersistence, type PersistenceHandle } from './engine.ts'
 import type { LocalSetting } from './localSettings.ts'
+import { usePlanIndex } from './planIndex.ts'
 
 const specs = [metaCollection, wallCollection]
 const W = wallCollection.name
@@ -27,7 +28,8 @@ function start(localSettings: LocalSetting[] = []) {
     storage: mem,
     collections: specs,
     localSettings,
-    docName: () => 'Test plan',
+    docName: (c) => (c.meta?.plan as { name?: string } | undefined)?.name ?? 'Test plan',
+    newDoc: (taken) => ({ meta: toEntityMap([createPlanMeta(`New ${taken.length + 1}`)]) }),
     saveDelayMs: 60_000, // tests flush explicitly
   })
   return handle
@@ -139,5 +141,54 @@ describe('persistence engine', () => {
     commitCollection(W, [w1, w2])
     p.flush()
     expect(useNoticeStore.getState().notice).toBeNull()
+  })
+
+  describe('plan list', () => {
+    it('opens another plan after saving the current one', () => {
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      seed('b', writeSnapshot({ [W]: toEntityMap([w2]) }, specs))
+      const p = start()
+      expect(useDoc.getState().docId).toBe('b')
+      commitCollection(W, [w2, w1])
+      expect(p.openDoc('a')).toBe(true)
+      expect(Object.keys(getCollection(W))).toEqual([w1.id])
+      expect(docs.activeId()).toBe('a')
+      expect(Object.keys(JSON.parse(docs.read('b')!).collections.walls.entities)).toHaveLength(2)
+      expect(usePlanIndex.getState().plans.map((d) => d.id)).toEqual(['b', 'a'])
+    })
+
+    it('stays on the current plan when the other one is unreadable', () => {
+      seed('bad', '{nope')
+      seed('good', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      const p = start()
+      expect(p.openDoc('bad')).toBe(false)
+      expect(useDoc.getState().docId).toBe('good')
+      expect(useNoticeStore.getState().notice).toMatch(/Couldn't open that plan/)
+    })
+
+    it('creates a plan that is stored and listed right away', () => {
+      const p = start()
+      const id = p.createDoc()
+      expect(useDoc.getState().docId).toBe(id)
+      expect(docs.activeId()).toBe(id)
+      expect(usePlanIndex.getState().plans).toMatchObject([{ id, name: 'New 1' }])
+    })
+
+    it('deleting the open plan opens the most recent other one, or a new plan', () => {
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      seed('b', writeSnapshot({ [W]: toEntityMap([w2]) }, specs))
+      docs.backup('b', 'old')
+      const p = start()
+      commitCollection(W, []) // pending save of the plan about to be deleted
+      p.deleteDoc('b')
+      expect(useDoc.getState().docId).toBe('a')
+      expect(docs.read('b')).toBeNull()
+      expect(mem.getItem('space-planner:doc-backup:b')).toBeNull()
+      p.flush()
+      expect(docs.read('b')).toBeNull() // not written back
+      p.deleteDoc('a')
+      expect(usePlanIndex.getState().plans).toHaveLength(1)
+      expect(useDoc.getState().docId).toBe(usePlanIndex.getState().plans[0]!.id)
+    })
   })
 })

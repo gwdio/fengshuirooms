@@ -43,6 +43,19 @@ later sync need no special cases. Shortcuts: Mod+Z, Mod+Shift+Z, Mod+Y; Undo/Red
 show the label of what they'll do. Give every commit a `label` (`commitCollection(name, next, { label })`).
 One action is one batch: drags commit once on drop.
 
+There's one history at a time, belonging to one plan, in memory only (not persisted yet, never part
+of the plan). Opening another plan leaves it dormant (Undo/Redo disabled there); switching back
+brings it back. The first edit in another plan replaces it. Undo compares entities by content hash
+(`entityHash` in core), so it still works after a plan is re-read from storage.
+
+## Plan list
+
+`persistence/engine.ts` opens, creates, and deletes documents (saving the current one first) and
+mirrors the stored index in `persistence/planIndex.ts`. The UI calls `persistence/plans.ts`
+(`openPlan`, `createPlan`, `deletePlan`), which also frames the newly opened plan and forgets a
+deleted plan's history. `panels/PlanMenu.tsx` is the header's plan name (click to rename, an
+undoable "Rename plan" edit) and the plan dropdown.
+
 ## Editor tools
 
 `editor/editorTools.ts` lists the editor's top-level tools: currently **Select (V)**, **Pan (Space)**,

@@ -4,6 +4,7 @@ import { useEditorShortcuts } from './editor/useEditorShortcuts.ts'
 import { useKeyboardRoot } from './input/useKeyboard.ts'
 import { ElementsPanel } from './panels/ElementsPanel.tsx'
 import { NoticeBar } from './panels/NoticeBar.tsx'
+import { PlanMenu } from './panels/PlanMenu.tsx'
 import { PropertiesPanel } from './panels/PropertiesPanel.tsx'
 import { setUnits, useMeta } from './doc/meta.ts'
 
@@ -16,7 +17,10 @@ export default function App() {
     <div className="flex h-full flex-col text-gray-900">
       <header className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
         <div className="flex min-w-0 items-center gap-6">
-          <h1 className="shrink-0 font-semibold">Space Planner</h1>
+          <div className="flex min-w-0 shrink items-center gap-2">
+            <h1 className="shrink-0 text-sm text-gray-500">Space Planner</h1>
+            <PlanMenu />
+          </div>
           <Toolbar />
         </div>
         <button
