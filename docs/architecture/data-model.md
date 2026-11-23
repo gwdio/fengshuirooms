@@ -57,9 +57,9 @@ Reading drops invalid entities individually, keeps unknown or newer collections 
 them back), and throws only if the data isn't a snapshot at all. localStorage keys are documented in
 [`apps/web/src/persistence/docStorage.ts`](../../apps/web/src/persistence/docStorage.ts).
 
-A browser keeps any number of plans (the plan menu lists them). Undo history and the viewport are
-**not** stored with a plan, and aren't persisted at all yet: history lives in memory for the open
-tab, and the view is one per-browser setting.
+A browser keeps any number of plans (the plan list shows them). Undo history and the viewport are
+**not** stored with a plan. They're per-plan session state, kept in memory while the tab is open and
+not persisted yet (the last view is also saved as one per-browser setting for reloads).
 
 ## Catalog (static, bundled)
 

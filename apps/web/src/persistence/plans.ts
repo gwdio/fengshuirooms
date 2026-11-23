@@ -1,10 +1,6 @@
-import { forgetHistory } from '../doc/history.ts'
-import { showPlan } from '../editor/viewport.ts'
 import type { PersistenceHandle } from './engine.ts'
 
-// Plan list actions for the UI. The engine does the storage work; this adds what the editor does
-// around a switch: frame the newly opened plan (the view isn't remembered per plan yet) and forget
-// the undo history of a deleted plan.
+// Plan list actions for the UI, backed by the running persistence engine.
 
 let engine: PersistenceHandle | undefined
 
@@ -18,20 +14,7 @@ function required(): PersistenceHandle {
   return engine
 }
 
-export function openPlan(id: string): void {
-  if (required().openDoc(id)) showPlan()
-}
-
+export const openPlan = (id: string): void => void required().openDoc(id)
 /** Creates a new plan, opens it, and returns its id. */
-export function createPlan(): string {
-  const id = required().createDoc()
-  showPlan()
-  return id
-}
-
-export function deletePlan(id: string): void {
-  forgetHistory(id)
-  const docs = required()
-  docs.deleteDoc(id)
-  showPlan()
-}
+export const createPlan = (): string => required().createDoc()
+export const deletePlan = (id: string): void => required().deleteDoc(id)

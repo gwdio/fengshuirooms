@@ -13,6 +13,7 @@ import { DocStorage, memoryStorage } from './docStorage.ts'
 import { initPersistence, type PersistenceHandle } from './engine.ts'
 import type { LocalSetting } from './localSettings.ts'
 import { usePlanIndex } from './planIndex.ts'
+import type { SessionState } from './sessionState.ts'
 
 const specs = [metaCollection, wallCollection]
 const W = wallCollection.name
@@ -23,11 +24,23 @@ let mem: ReturnType<typeof memoryStorage>
 let docs: DocStorage
 let handle: PersistenceHandle | undefined
 
+/** A session state that records what it's asked to do, for checking the switch sequence. */
+const events: string[] = []
+const probe: SessionState<string> = {
+  key: 'probe',
+  leave: () => {
+    events.push(`leave ${useDoc.getState().docId}`)
+    return `kept by ${useDoc.getState().docId}`
+  },
+  enter: (saved) => void events.push(`enter ${useDoc.getState().docId}: ${saved ?? 'first visit'}`),
+}
+
 function start(localSettings: LocalSetting[] = []) {
   handle = initPersistence({
     storage: mem,
     collections: specs,
     localSettings,
+    sessionStates: [probe],
     docName: (c) => (c.meta?.plan as { name?: string } | undefined)?.name ?? 'Test plan',
     newDoc: (taken) => ({ meta: toEntityMap([createPlanMeta(`New ${taken.length + 1}`)]) }),
     saveDelayMs: 60_000, // tests flush explicitly
@@ -44,6 +57,7 @@ function seed(id: string, data: unknown) {
 }
 
 beforeEach(() => {
+  events.length = 0
   mem = memoryStorage()
   docs = new DocStorage(mem)
   replaceDoc('fresh', {})
@@ -157,12 +171,25 @@ describe('persistence engine', () => {
       expect(usePlanIndex.getState().plans.map((d) => d.id)).toEqual(['b', 'a'])
     })
 
+    it('switching: session states leave the old plan and enter the new one with what they kept', () => {
+      seed('a', writeSnapshot({}, specs))
+      seed('b', writeSnapshot({}, specs))
+      const p = start()
+      p.openDoc('a')
+      p.openDoc('b')
+      expect(events).toEqual(['leave b', 'enter a: first visit', 'leave a', 'enter b: kept by b'])
+      events.length = 0
+      p.deleteDoc('b') // the deleted plan's state is dropped, not kept
+      expect(events).toEqual(['leave b', 'enter a: kept by a'])
+    })
+
     it('stays on the current plan when the other one is unreadable', () => {
       seed('bad', '{nope')
       seed('good', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
       const p = start()
       expect(p.openDoc('bad')).toBe(false)
       expect(useDoc.getState().docId).toBe('good')
+      expect(events).toEqual([]) // never left
       expect(useNoticeStore.getState().notice).toMatch(/Couldn't open that plan/)
     })
 

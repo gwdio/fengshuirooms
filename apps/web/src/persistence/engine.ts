@@ -12,6 +12,7 @@ import { onChanges, replaceDoc, useDoc } from '../doc/docStore.ts'
 import { useNoticeStore } from '../state/noticeStore.ts'
 import { DocStorage, memoryStorage, type StorageLike } from './docStorage.ts'
 import { registeredLocalSettings, type LocalSetting } from './localSettings.ts'
+import { registeredSessionStates, type SessionState } from './sessionState.ts'
 import { usePlanIndex } from './planIndex.ts'
 
 // Persistence engine. It doesn't know about walls or any other feature: it restores and saves
@@ -23,13 +24,16 @@ import { usePlanIndex } from './planIndex.ts'
 //   untouched.
 // - Then: every non-'load' change batch (local edits now; undo and remote changes later) schedules
 //   a save. Saves are debounced and flushed when the page is hidden or closed.
-// - The handle opens, creates, and deletes documents (the plan list). Opening another document
-//   saves the current one first. The saved index is mirrored in usePlanIndex for the UI.
+// - The handle opens, creates, and deletes documents (the plan list). Switching is a fixed sequence:
+//   save the current document, let every session state leave it (kept in memory by document id),
+//   load the next one exactly as on startup, then let every session state enter it with what it
+//   kept (or nothing on a first visit). The saved index is mirrored in usePlanIndex for the UI.
 
 export interface PersistenceOptions {
   storage?: StorageLike
   collections?: readonly CollectionSpec[]
   localSettings?: readonly LocalSetting[]
+  sessionStates?: readonly SessionState[]
   /** Display name for the document index (the plan list). */
   docName?: (collections: DocCollections) => string
   /** Contents of a newly created document, given the names already in use. */
@@ -53,6 +57,9 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
   const storage = new DocStorage(opts.storage ?? browserStorage())
   const specs = opts.collections ?? registeredCollections()
   const settings = opts.localSettings ?? registeredLocalSettings()
+  const sessionStates = opts.sessionStates ?? registeredSessionStates()
+  /** Session state left behind in each document, by document id then state key. */
+  const kept = new Map<string, Record<string, unknown>>()
   const docName = opts.docName ?? (() => 'Untitled plan')
   const notice = useNoticeStore.getState()
 
@@ -71,9 +78,8 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
   let preserved: Record<string, StoredCollection> = {}
   const refreshIndex = () => usePlanIndex.setState({ plans: storage.list() })
 
-  /** Reads and opens a stored document. Throws SnapshotError if it isn't readable at all. */
-  function load(id: string, raw: string) {
-    const result = readSnapshot(raw, specs)
+  /** Opens a stored document already read with readSnapshot. */
+  function load(id: string, raw: string, result: ReturnType<typeof readSnapshot>) {
     if (result.problems.length > 0) {
       storage.backup(id, raw)
       notice.show(`Some of your plan couldn't be loaded: ${result.problems.join('; ')}.`)
@@ -82,11 +88,24 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     replaceDoc(id, result.collections)
   }
 
+  /** Session states leave the open document; `keep: false` discards what they hand back. */
+  function leave(keep = true) {
+    const docId = useDoc.getState().docId
+    const out: Record<string, unknown> = {}
+    for (const state of sessionStates) out[state.key] = state.leave()
+    if (keep) kept.set(docId, out)
+  }
+
+  function enter(id: string) {
+    const saved = kept.get(id)
+    for (const state of sessionStates) state.enter(saved?.[state.key])
+  }
+
   const startId = storage.activeId() ?? storage.list()[0]?.id
   const startRaw = startId ? storage.read(startId) : null
   if (startId && startRaw !== null) {
     try {
-      load(startId, startRaw)
+      load(startId, startRaw, readSnapshot(startRaw, specs))
     } catch (e) {
       if (!(e instanceof SnapshotError)) throw e
       // A fresh document has a new id, so saving it can never overwrite the unreadable one.
@@ -139,7 +158,7 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     document.addEventListener('visibilitychange', onHide)
   }
 
-  function openDoc(id: string): boolean {
+  function openDoc(id: string, keepCurrent = true): boolean {
     if (id === useDoc.getState().docId) return true
     flush()
     const raw = storage.read(id)
@@ -148,20 +167,25 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
       notice.show("That plan couldn't be found. It may have been deleted in another tab.")
       return false
     }
+    let result: ReturnType<typeof readSnapshot>
     try {
-      load(id, raw)
+      result = readSnapshot(raw, specs)
     } catch (e) {
       if (!(e instanceof SnapshotError)) throw e
       notice.show(`Couldn't open that plan (${e.message}). Its data is left untouched.`)
       return false
     }
+    leave(keepCurrent)
+    load(id, raw, result)
+    enter(id)
     storage.setActiveId(id)
     refreshIndex()
     return true
   }
 
-  function createDoc(): string {
+  function createDoc(keepCurrent = true): string {
     flush()
+    leave(keepCurrent)
     const id = newId()
     const collections = (opts.newDoc ?? (() => ({})))(storage.list().map((d) => d.name))
     try {
@@ -173,17 +197,19 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     }
     preserved = {}
     replaceDoc(id, collections)
+    enter(id)
     refreshIndex()
     return id
   }
 
   function deleteDoc(id: string): void {
     storage.remove(id)
+    kept.delete(id)
     if (id === useDoc.getState().docId) {
       clearTimeout(timer)
       dirty = false // don't save the deleted plan back
       const next = storage.list()[0]
-      if (!next || !openDoc(next.id)) createDoc()
+      if (!next || !openDoc(next.id, false)) createDoc(false)
     }
     refreshIndex()
   }

@@ -43,18 +43,24 @@ later sync need no special cases. Shortcuts: Mod+Z, Mod+Shift+Z, Mod+Y; Undo/Red
 show the label of what they'll do. Give every commit a `label` (`commitCollection(name, next, { label })`).
 One action is one batch: drags commit once on drop.
 
-There's one history at a time, belonging to one plan, in memory only (not persisted yet, never part
-of the plan). Opening another plan leaves it dormant (Undo/Redo disabled there); switching back
-brings it back. The first edit in another plan replaces it. Undo compares entities by content hash
-(`entityHash` in core), so it still works after a plan is re-read from storage.
+History starts empty whenever a plan loads. It's never part of the plan; switching plans keeps
+it as session state (below). Undo compares entities by content hash (`entityHash` in core), so a
+kept history still works after its plan is re-read from storage.
 
-## Plan list
+## Plan list and switching
 
-`persistence/engine.ts` opens, creates, and deletes documents (saving the current one first) and
-mirrors the stored index in `persistence/planIndex.ts`. The UI calls `persistence/plans.ts`
-(`openPlan`, `createPlan`, `deletePlan`), which also frames the newly opened plan and forgets a
-deleted plan's history. `panels/PlanMenu.tsx` is the header's plan name (click to rename, an
-undoable "Rename plan" edit) and the plan dropdown.
+Switching plans is a fixed sequence in `persistence/engine.ts`: save the current plan, every
+registered **session state** (`persistence/sessionState.ts`) `leave`s it and hands back what to
+keep, the next plan loads exactly as on startup, then every session state `enter`s it with what it
+kept, or `undefined` on a first visit. So arriving somewhere new is a plain load, and coming back
+is a plain load plus recovered state. Registered in `boot.ts`: undo history (first visit: empty)
+and viewport (first visit: frame the plan). Kept in memory per plan for now; making it durable is
+roadmap "session persistence 2". A per-browser preference is a `LocalSetting` instead.
+
+The engine also creates and deletes plans and mirrors the stored index in
+`persistence/planIndex.ts`; the UI calls `persistence/plans.ts`. `panels/PlanName.tsx` is the
+header's fixed-width plan name (click to rename, an undoable "Rename plan" edit) and the **Plans**
+button, which swaps the left sidebar to `panels/PlansPanel.tsx` (`state/sidebarStore.ts`).
 
 ## Editor tools
 

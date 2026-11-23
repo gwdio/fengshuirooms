@@ -23,7 +23,7 @@ for undo to work "as forward commits, like git history".
   gave it. Anything changed since (later: by someone else) is left alone, and an edit with nothing
   left to revert is skipped. Your undo never overwrites a collaborator's newer change.
 - Only your own `local` edits are undoable. `remote` batches are logged but never undone by you.
-  `load` no longer resets history; see the amendment under Consequences.
+  `load` resets history (a plan switch then restores that plan's kept history; see the amendment).
 - One user action = one batch = one undo step. Drags commit once on drop, and normalization
   (split/merge) is part of the same batch, so undo restores the exact pre-edit walls.
 - Batches carry a `label` ("Move corner"), shown on the Undo/Redo buttons and kept in the log.
@@ -41,10 +41,10 @@ for undo to work "as forward commits, like git history".
 - History is in memory only. Reloading keeps the undone state but starts an empty history.
 - _Amended 2026-11-23 (plan list):_ "still exactly the value the edit gave it" is checked by
   content hash (`entityHash`), with object identity as a fast path, so undo survives re-reading a
-  plan from storage. History no longer resets on `load`: there's one history, owned by one plan.
-  It's dormant while another plan is open, and replaced by the first edit in another plan. It's
-  never part of the plan itself. Persisting it per browser is the "session persistence 2" roadmap
-  item.
+  plan from storage. History still resets on `load`, but switching plans keeps each plan's
+  history as session state and hands it back on return (see frontend.md, "Plan list and
+  switching"). It's never part of the plan itself. Persisting it per browser is the "session
+  persistence 2" roadmap item.
 - A partial revert (some entities skipped) could leave walls un-normalized, e.g. if a peer moved one
   wall of a merged pair. That's acceptable for now and fits the Phase 6 normalization question in
   ADR-0011.
