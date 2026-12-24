@@ -1,5 +1,5 @@
 import { isElementTool, useEditorStore, type Tool } from '../state/editorStore.ts'
-import { PALETTE } from './palette.ts'
+import { paletteEntries } from './features.ts'
 
 // The editor's top-level tools, shown as toolbar buttons with their shortcut. Each one is a mode
 // the editor can be in; add new ones (e.g. grouping) here and they get a button and a key.
@@ -42,7 +42,7 @@ export const EDITOR_TOOLS: readonly EditorTool[] = [
   {
     id: 'place',
     label: ({ lastElement }) =>
-      `Place · ${PALETTE.find((p) => p.tool === lastElement)?.label ?? lastElement}`,
+      `Place · ${paletteEntries().find((p) => p.tool === lastElement)?.label ?? lastElement}`,
     key: 'p',
     description: 'Place the last used element (pick another in the elements panel, or ↑/↓)',
     isActive: isElementTool,

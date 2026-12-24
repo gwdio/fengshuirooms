@@ -1,7 +1,8 @@
 import type { Point } from '@space-planner/core'
 import { create } from 'zustand'
 import { clientToStage, isOverCanvas } from './canvasElement.ts'
-import { dropAndSelect, PALETTE } from './palette.ts'
+import { paletteEntries } from './features.ts'
+import { dropAndSelect } from './palette.ts'
 import { useEditorStore } from '../state/editorStore.ts'
 
 // Dragging an entry out of the elements panel. Pointer events (not HTML5 drag-and-drop) so it
@@ -32,7 +33,7 @@ export function beginPaletteDrag(entryId: string, start: Point): void {
   }
   const up = (e: PointerEvent) => {
     stop()
-    const entry = PALETTE.find((p) => p.id === entryId)
+    const entry = paletteEntries().find((p) => p.id === entryId)
     const drag = usePaletteDrag.getState().drag
     usePaletteDrag.setState({ drag: null })
     if (!entry || !drag) return

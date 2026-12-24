@@ -5,9 +5,9 @@ import { create } from 'zustand'
 import { PRIORITY } from '../input/keyboard.ts'
 import { useHeldKey, useKeyBindings } from '../input/useKeyboard.ts'
 import { useEditorStore } from '../state/editorStore.ts'
-import { getWalls, placeOpening, useWalls } from '../walls/walls.ts'
+import { getWalls, placeOpening, useWalls } from './walls.ts'
 import { findOpeningHost } from './snapping.ts'
-import { pxPerInch, toScreen, useViewport } from './viewport.ts'
+import { pxPerInch, toScreen, useViewport } from '../editor/viewport.ts'
 
 // Door/window tool: hover a wall to preview the opening, click to cut it in. Stays active for
 // more placements; Escape returns to select. Hover state is in a store so the Konva handlers read

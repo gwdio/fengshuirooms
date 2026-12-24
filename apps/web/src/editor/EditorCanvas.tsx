@@ -2,24 +2,13 @@ import { visibleGridStep } from '@space-planner/core'
 import { useEffect, useRef, useState } from 'react'
 import { Layer, Line, Stage } from 'react-konva'
 import { useHeldKey } from '../input/useKeyboard.ts'
-import { useEditorStore } from '../state/editorStore.ts'
+import { useEditorStore, type Tool } from '../state/editorStore.ts'
 import { usePaletteDrag } from './paletteDrag.ts'
 import { useSelection } from '../state/selectionStore.ts'
 import { clientToStage, isOverCanvas, setCanvasElement } from './canvasElement.ts'
-import { CornerHandles } from './CornerHandles.tsx'
-import { PALETTE } from './palette.ts'
+import { features, paletteEntries, type CanvasTool } from './features.ts'
 import { useCanvasNavigation } from './useCanvasNavigation.ts'
-import { useOpeningTool } from './useOpeningTool.tsx'
-import { useWallPen } from './useWallPen.tsx'
-import {
-  GRID_INCHES,
-  pxPerInch,
-  setCanvasSize,
-  toScreen,
-  toWorld,
-  useViewport,
-} from './viewport.ts'
-import { WallsLayer } from './WallsLayer.tsx'
+import { GRID_INCHES, setCanvasSize, toScreen, toWorld, useViewport } from './viewport.ts'
 import { ZoomControls } from './ZoomControls.tsx'
 
 export function EditorCanvas() {
@@ -28,10 +17,7 @@ export function EditorCanvas() {
   const tool = useEditorStore((s) => s.tool)
   const setTool = useEditorStore((s) => s.setTool)
   const select = useSelection((s) => s.select)
-  const pen = useWallPen(tool === 'wall', () => setTool('select'))
-  const opening = useOpeningTool(tool === 'door' || tool === 'window' ? tool : null, () =>
-    setTool('select'),
-  )
+  const activeTool = useFeatureTools(tool, () => setTool('select'))
   const panning = useCanvasNavigation(containerRef)
   const spaceHeld = useHeldKey(' ')
 
@@ -49,21 +35,9 @@ export function EditorCanvas() {
     return () => observer.disconnect()
   }, [])
 
-  const handlers =
-    tool === 'wall'
-      ? {
-          onMouseDown: pen.onMouseDown,
-          onMouseMove: pen.onMouseMove,
-          onMouseUp: pen.onMouseUp,
-          onMouseLeave: pen.onMouseLeave,
-        }
-      : tool === 'door' || tool === 'window'
-        ? {
-            onMouseMove: opening.onMouseMove,
-            onMouseLeave: opening.onMouseLeave,
-            onClick: opening.onClick,
-          }
-        : { onClick: () => select([]) } // clicks on walls stop propagation, so this is empty space
+  const { preview, ...toolHandlers } = activeTool ?? {}
+  // In Select, clicks on entities stop propagation, so a click reaching the stage is empty space.
+  const handlers = activeTool ? toolHandlers : { onClick: () => select([]) }
 
   const cursor = panning
     ? 'grabbing'
@@ -81,10 +55,8 @@ export function EditorCanvas() {
     >
       <Stage width={size.width} height={size.height} {...handlers}>
         <Grid width={size.width} height={size.height} />
-        <WallsLayer />
-        {tool === 'select' && <CornerHandles />}
-        {pen.preview}
-        {opening.preview}
+        {features().map(({ id, Layers }) => Layers && <Layers key={id} tool={tool} />)}
+        {preview}
         <PaletteGhost />
       </Stage>
       <ZoomControls />
@@ -116,19 +88,24 @@ function PaletteGhost() {
   useViewport()
   if (!drag?.dragging || !isOverCanvas(drag.client)) return null
   const stage = clientToStage(drag.client)
-  const ghost = stage && PALETTE.find((p) => p.id === drag.entryId)?.ghost(stage)
+  const ghost =
+    stage &&
+    paletteEntries()
+      .find((p) => p.id === drag.entryId)
+      ?.ghost(stage)
   if (!ghost) return null
-  const a = toScreen(ghost.start)
-  const b = toScreen(ghost.end)
-  return (
-    <Layer listening={false}>
-      <Line
-        points={[a.x, a.y, b.x, b.y]}
-        stroke="#0f766e"
-        opacity={0.5}
-        strokeWidth={ghost.thickness * pxPerInch() + 4}
-        lineCap="round"
-      />
-    </Layer>
-  )
+  return <Layer listening={false}>{ghost}</Layer>
+}
+
+/**
+ * Runs every feature's tool hook (the registry is fixed at boot, so hook order never changes) and
+ * returns the one that claims the active tool.
+ */
+function useFeatureTools(tool: Tool, done: () => void): CanvasTool | undefined {
+  let active: CanvasTool | undefined
+  for (const feature of features()) {
+    const claimed = feature.useTool?.(tool, done)
+    active ??= claimed
+  }
+  return active
 }

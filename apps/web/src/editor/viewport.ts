@@ -1,6 +1,5 @@
 import {
   boundsOf,
-  endpointsOf,
   DEFAULT_VIEWPORT,
   fitBounds,
   panBy,
@@ -12,7 +11,7 @@ import {
   type Viewport,
 } from '@space-planner/core'
 import { create } from 'zustand'
-import { getWalls } from '../walls/walls.ts'
+import { planBounds } from './features.ts'
 
 // The canvas's current zoom and pan. Everything converts between world inches and stage pixels
 // through toScreen/toWorld, so zoom and pan apply everywhere. Components that draw with toScreen
@@ -84,7 +83,7 @@ export function fitTo(points: readonly Point[]): void {
 
 /** Frames the whole plan. */
 export function fitToPlan(): void {
-  fitTo(endpointsOf(getWalls()))
+  fitTo(planBounds())
 }
 
 /** The view for a plan just opened: framed, or the default view if it's empty. */
@@ -94,7 +93,7 @@ export function showPlan(): void {
     return
   }
   showPlanPending = false
-  const points = endpointsOf(getWalls())
+  const points = planBounds()
   if (points.length === 0) useViewport.setState(DEFAULT_VIEWPORT)
   else fitTo(points)
 }

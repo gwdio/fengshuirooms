@@ -1,7 +1,7 @@
 import { distance, formatLength, type Point, type Units } from '@space-planner/core'
 import { Line } from 'react-konva'
-import { LengthLabel } from './LengthLabel.tsx'
-import { toScreen } from './viewport.ts'
+import { LengthLabel } from '../editor/LengthLabel.tsx'
+import { toScreen } from '../editor/viewport.ts'
 
 /** Dashed in-progress wall with its live length. */
 export function PreviewSegment(props: { from: Point; to: Point; units: Units; color: string }) {

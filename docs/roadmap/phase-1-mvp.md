@@ -38,7 +38,7 @@ Suggested order — each item is roughly one PR:
 
 ### Furniture
 
-- [ ] Feature registration points, driven by furniture as the second feature: palette entries and drop, delete-selected, properties section, plan bounds for Fit, snap targets, selection remap; the editor core stops importing `walls/` ([frontend.md § Dependency direction](../architecture/frontend.md#dependency-direction))
+- [x] Feature registration points, driven by furniture as the second feature: palette entries and drop, canvas layers and tools, delete-selected, properties section, plan bounds for Fit; the editor core stops importing `walls/` ([frontend.md § Editor features](../architecture/frontend.md#editor-features)). Snap targets come with furniture snapping; selection remap stays a direct call (a feature may use the selection store)
 - [ ] Drag from catalog panel onto canvas → `PlacedItem`
 - [ ] Custom rect / oval items
 - [ ] Select, move, rotate (15° snap; free with modifier), resize via `Konva.Transformer`

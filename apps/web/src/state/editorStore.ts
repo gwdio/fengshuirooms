@@ -2,9 +2,12 @@ import { create } from 'zustand'
 
 // Editor UI state. Not part of the document or undo history. snapToGrid and lastElement are
 // saved per browser (registered as local settings in boot.ts).
-export type Tool = 'select' | 'pan' | 'wall' | 'door' | 'window'
-/** Tools that place something: the elements panel's entries. */
-export type ElementTool = Exclude<Tool, 'select' | 'pan'>
+/**
+ * Tools that place something: the elements panel's entries, defined by features
+ * (editor/features.ts), e.g. 'wall' or 'door'.
+ */
+export type ElementTool = string
+export type Tool = 'select' | 'pan' | ElementTool
 
 interface EditorState {
   tool: Tool
@@ -36,6 +39,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   toggleSnapToGrid: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
 }))
 
-export function isElementTool(v: unknown): v is ElementTool {
-  return v === 'wall' || v === 'door' || v === 'window'
+/** Whether a tool places something (anything but Select and Pan). */
+export function isElementTool(tool: Tool): tool is ElementTool {
+  return tool !== 'select' && tool !== 'pan'
 }
