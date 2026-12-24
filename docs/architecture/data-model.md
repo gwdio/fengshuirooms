@@ -67,6 +67,13 @@ A browser keeps any number of plans (the plan list shows them). Undo history and
   through the same migrations as the plan. History that can't be upgraded is dropped whole.
 - The latest 200 undo steps (plus redo) are kept. Session state isn't shared or synced, and a
   failed save (storage full) is ignored. It's removed with its plan.
+- It's per plan and browser, not per tab. A tab only saves it while storage still holds the plan
+  data that tab last read or wrote, so a tab never ties its history to another tab's save.
+
+**Tabs don't merge (known limitation).** Each tab saves its whole snapshot of the plan and never
+reads other tabs' saves, so the last tab to save an edit overwrites the others (last writer wins on
+the whole plan). Per-entity merging is the Phase 6 sync design; a tab-to-tab version (three-way diff
+on the `storage` event, applied as `remote` batches) was considered and deferred.
 
 ## Catalog (static, bundled)
 

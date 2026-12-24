@@ -80,7 +80,14 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
   const refreshIndex = () => usePlanIndex.setState({ plans: storage.list() })
 
   /** Opens a stored document already read with readSnapshot. */
+  /**
+   * Hash of the open document's data as this tab last read or wrote it. Another tab may have saved
+   * over it since (tabs don't merge yet); session state is only saved while storage still matches.
+   */
+  let syncedHash: number | undefined
+
   function load(id: string, raw: string, result: ReturnType<typeof readSnapshot>) {
+    syncedHash = hashString(raw)
     if (result.problems.length > 0) {
       storage.backup(id, raw)
       notice.show(`Some of your plan couldn't be loaded: ${result.problems.join('; ')}.`)
@@ -91,13 +98,14 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
 
   /**
    * Saves the open document's session state, tied to a hash of its saved data. Call after flush.
-   * Skipped if the document was never saved or has unsaved changes (the hash wouldn't match).
+   * Skipped if the document was never saved, has unsaved changes, or was saved over by another tab
+   * since this tab last read or wrote it: this tab's history and view describe a different plan.
    */
   function saveSession() {
     if (sessionStates.length === 0 || dirty) return
     const docId = useDoc.getState().docId
     const raw = storage.read(docId)
-    if (raw === null) return
+    if (raw === null || hashString(raw) !== syncedHash) return
     const record: SessionRecord = {
       v: 1,
       planHash: hashString(raw),
@@ -155,6 +163,7 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     try {
       const data = JSON.stringify(writeSnapshot(collections, specs, preserved))
       storage.write({ id: docId, name: docName(collections), updatedAt: Date.now() }, data)
+      syncedHash = hashString(data)
       storage.setActiveId(docId)
       dirty = false
       refreshIndex()
@@ -223,6 +232,7 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     try {
       const data = JSON.stringify(writeSnapshot(collections, specs))
       storage.write({ id, name: docName(collections), updatedAt: Date.now() }, data)
+      syncedHash = hashString(data)
       storage.setActiveId(id)
     } catch {
       // Storage is full: the plan still opens, and saving it will show the usual notice.

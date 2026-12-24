@@ -216,6 +216,15 @@ describe('persistence engine', () => {
       expect(events).toEqual(['enter a: first visit'])
     })
 
+    it("doesn't save session state once another tab has saved over the plan", () => {
+      seed('a', writeSnapshot({}, specs))
+      const p = start()
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs)) // another tab's save
+      p.stop()
+      handle = undefined
+      expect(mem.getItem('space-planner:session:a')).toBeNull()
+    })
+
     it("doesn't save session state over unsaved changes", () => {
       const p = start()
       seed(useDoc.getState().docId, writeSnapshot({}, specs))

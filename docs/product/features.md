@@ -97,6 +97,9 @@ Toggleable overlay. Full spec in [visibility.md](visibility.md).
   plans and reloads. Opening a plan for the first time is the same as loading it fresh (empty
   history, plan framed), and so is opening one whose data changed elsewhere since (e.g. in another
   tab). History is never part of the plan, so it isn't shared
+- Known limitation: two tabs on the same plan don't merge. Each tab saves its whole copy, so the
+  last tab to save an edit wins. A tab that made no edits leaves the other tab's save alone and
+  shows it after a reload or switching back
 - Multiple layouts per plan (Option A vs Option B)
 - Annotations / sticky notes
 - Cloud save, anonymous-friendly — **V2**
