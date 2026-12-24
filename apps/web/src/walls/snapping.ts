@@ -13,8 +13,8 @@ import {
 } from '@space-planner/core'
 import { keyboard } from '../input/useKeyboard.ts'
 import { useEditorStore } from '../state/editorStore.ts'
-import { getWalls } from '../walls/walls.ts'
-import { GRID_INCHES, screenToWorldDistance, toWorld } from './viewport.ts'
+import { getWalls } from './walls.ts'
+import { GRID_INCHES, screenToWorldDistance, toWorld } from '../editor/viewport.ts'
 
 // Snapping for wall editing. Reads the live walls, grid setting, and Shift state from stores, so
 // these are safe to call from Konva event handlers. Doors and windows are corners you can snap to,

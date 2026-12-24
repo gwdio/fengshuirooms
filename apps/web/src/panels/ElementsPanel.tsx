@@ -1,5 +1,6 @@
-import { PALETTE, stepEntry, type PaletteEntry } from '../editor/palette.ts'
-import { useEditDrag } from '../editor/drag.ts'
+import { useDeleteZone } from '../editor/deleteZone.ts'
+import { paletteEntries, type PaletteEntry } from '../editor/features.ts'
+import { stepEntry } from '../editor/palette.ts'
 import { PRIORITY } from '../input/keyboard.ts'
 import { useKeyBindings } from '../input/useKeyboard.ts'
 import { isElementTool, useEditorStore } from '../state/editorStore.ts'
@@ -9,13 +10,14 @@ import { beginPaletteDrag, cancelPaletteDrag, usePaletteDrag } from '../editor/p
 // everything. Entries: click to pick the tool, drag onto the canvas to drop one in. Dragging
 // something off the canvas deletes it; while that's armed this panel shows a delete zone.
 
-const TABS = [{ id: 'elements', label: 'Elements', entries: PALETTE }] as const
+const TABS = [{ id: 'elements', label: 'Elements' }] as const
 
 export function ElementsPanel() {
   const tool = useEditorStore((s) => s.tool)
   const paletteDrag = usePaletteDrag((s) => s.drag)
-  const deleting = useEditDrag((s) => (s.drag && 'outside' in s.drag ? s.drag.outside : false))
+  const deleting = useDeleteZone((s) => s.armed)
   const tab = TABS[0]
+  const entries = paletteEntries()
 
   useKeyBindings([
     // For now every Up/Down goes to this panel. When other things want arrows (nudging, lists),
@@ -57,7 +59,7 @@ export function ElementsPanel() {
         ))}
       </div>
       <ul className="space-y-1 p-2" role="tabpanel">
-        {tab.entries.map((entry) => (
+        {entries.map((entry) => (
           <PaletteItem key={entry.id} entry={entry} active={tool === entry.tool} />
         ))}
       </ul>
@@ -100,7 +102,7 @@ function PaletteItem({ entry, active }: { entry: PaletteEntry; active: boolean }
             : 'border-gray-200 bg-white hover:bg-gray-100'
         }`}
       >
-        <Icon id={entry.id} />
+        <entry.Icon />
         <span>
           <span className="block font-medium">{entry.label}</span>
           <span className="block text-xs text-gray-500">{entry.description}</span>
@@ -111,42 +113,14 @@ function PaletteItem({ entry, active }: { entry: PaletteEntry; active: boolean }
 }
 
 function DragChip({ entryId, x, y }: { entryId: string; x: number; y: number }) {
-  const entry = PALETTE.find((p) => p.id === entryId)
+  const entry = paletteEntries().find((p) => p.id === entryId)
   return (
     <div
       className="pointer-events-none fixed z-50 flex items-center gap-1 rounded border border-teal-700 bg-white px-2 py-1 text-xs shadow"
       style={{ left: x + 12, top: y + 12 }}
     >
-      <Icon id={entryId} /> {entry?.label}
+      {entry && <entry.Icon />} {entry?.label}
     </div>
-  )
-}
-
-function Icon({ id }: { id: string }) {
-  const common = { width: 28, height: 20, viewBox: '0 0 28 20', 'aria-hidden': true }
-  if (id === 'wall') {
-    return (
-      <svg {...common}>
-        <rect x="2" y="8" width="24" height="4" fill="#374151" />
-      </svg>
-    )
-  }
-  if (id === 'door') {
-    return (
-      <svg {...common} fill="none" stroke="#475569">
-        <rect x="0" y="16" width="6" height="3" fill="#374151" stroke="none" />
-        <rect x="22" y="16" width="6" height="3" fill="#374151" stroke="none" />
-        <path d="M6 17.5V2" strokeWidth="1.5" />
-        <path d="M6 2A15.5 15.5 0 0 1 21.5 17.5" strokeDasharray="2 2" />
-      </svg>
-    )
-  }
-  return (
-    <svg {...common} fill="none" stroke="#0284c7">
-      <rect x="0" y="8" width="6" height="4" fill="#374151" stroke="none" />
-      <rect x="22" y="8" width="6" height="4" fill="#374151" stroke="none" />
-      <path d="M6 9H22M6 11H22" strokeWidth="1" />
-    </svg>
   )
 }
 

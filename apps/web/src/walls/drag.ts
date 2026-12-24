@@ -9,6 +9,7 @@ import {
 } from '@space-planner/core'
 import { create } from 'zustand'
 import { onChanges } from '../doc/docStore.ts'
+import { setDeleteArmed } from '../editor/deleteZone.ts'
 
 // In-progress edit drags. The document only changes on drop (one commit per drag, ready for undo);
 // until then the walls layer renders `previewWalls`, built with the same core function as the commit.
@@ -43,6 +44,7 @@ export const useEditDrag = create<{ drag: EditDrag | null }>()(() => ({ drag: nu
 
 export function setDrag(drag: EditDrag | null) {
   useEditDrag.setState({ drag })
+  setDeleteArmed(pendingDeleteIds(drag).length > 0)
 }
 
 /** Ids that releasing the current drag would delete (it's been dragged off the canvas). */

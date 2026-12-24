@@ -3,8 +3,8 @@ import { PRIORITY } from '../input/keyboard.ts'
 import { useKeyBindings } from '../input/useKeyboard.ts'
 import { useEditorStore } from '../state/editorStore.ts'
 import { useSelection } from '../state/selectionStore.ts'
-import { deleteSegments } from '../walls/walls.ts'
 import { EDITOR_TOOLS } from './editorTools.ts'
+import { deleteEntities } from './features.ts'
 import { fitToPlan, resetZoom, zoomBy } from './viewport.ts'
 
 /** App-wide editor shortcuts. Tool-specific keys are registered by the tool itself. */
@@ -68,7 +68,7 @@ export function useEditorShortcuts() {
         useEditorStore.getState().tool === 'select' &&
         useSelection.getState().selectedIds.length > 0,
       run: () => {
-        deleteSegments(useSelection.getState().selectedIds)
+        deleteEntities(useSelection.getState().selectedIds)
       },
     },
     {

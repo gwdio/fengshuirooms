@@ -8,11 +8,11 @@ import { useHeldKey, useKeyBindings } from '../input/useKeyboard.ts'
 import { useEditorStore } from '../state/editorStore.ts'
 import { onChanges } from '../doc/docStore.ts'
 import { useMeta } from '../doc/meta.ts'
-import { addWall, removeWalls, useWalls } from '../walls/walls.ts'
+import { addWall, removeWalls, useWalls } from './walls.ts'
 import { PreviewSegment } from './PreviewSegment.tsx'
-import { SnapMarker } from './SnapMarker.tsx'
+import { SnapMarker } from '../editor/SnapMarker.tsx'
 import { snapScreenPoint } from './snapping.ts'
-import { useViewport } from './viewport.ts'
+import { useViewport } from '../editor/viewport.ts'
 
 /** Pointer travel (px) between press and release that turns a click into a drag. */
 const DRAG_THRESHOLD_PX = 4

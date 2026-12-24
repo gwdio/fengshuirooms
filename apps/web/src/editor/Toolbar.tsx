@@ -2,16 +2,20 @@ import { redo, undo, useHistory } from '../doc/history.ts'
 import { useHeldKey } from '../input/useKeyboard.ts'
 import { useEditorStore, type Tool } from '../state/editorStore.ts'
 import { EDITOR_TOOLS } from './editorTools.ts'
+import { paletteEntries } from './features.ts'
 
 // Wall, door, and window are picked from the elements panel; the toolbar keeps Select and
 // explains whatever tool is active.
-const HINTS: Record<Tool, string> = {
+const HINTS: Record<'select' | 'pan', string> = {
   select:
     'P places the last used element · click to select · drag a wall to move it on its own · drag a door/window to slide it · drag a corner to move every wall there (only the selected ones, if any) · Delete or drag off the canvas removes (doors/windows become wall)',
   pan: 'Drag to move around · tap Space or Esc to go back · hold Space in any tool to pan briefly',
-  wall: 'Click corners or drag a wall · start or end on any wall · click the start to close · double-click / Enter to finish · Backspace undoes last wall · Esc exits',
-  door: 'Click a wall to add a door · Esc exits',
-  window: 'Click a wall to add a window · Esc exits',
+}
+
+/** What the toolbar says about the active tool; element tools describe themselves. */
+function hintFor(tool: Tool): string {
+  if (tool === 'select' || tool === 'pan') return HINTS[tool]
+  return paletteEntries().find((e) => e.tool === tool)?.hint ?? ''
 }
 
 export function Toolbar() {
@@ -21,7 +25,7 @@ export function Toolbar() {
   const toggleSnapToGrid = useEditorStore((s) => s.toggleSnapToGrid)
   // What snapping will actually do right now, with Shift's inversion applied.
   const gridActive = snapToGrid !== useHeldKey('Shift')
-  const hint = HINTS[tool]
+  const hint = hintFor(tool)
 
   return (
     <div className="flex min-w-0 items-center gap-3">

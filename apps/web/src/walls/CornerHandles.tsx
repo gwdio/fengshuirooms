@@ -1,12 +1,12 @@
 import { endpointsOf, wallsAtCorner, type Point } from '@space-planner/core'
 import { Circle, Layer } from 'react-konva'
 import { useSelection } from '../state/selectionStore.ts'
-import { getWalls, moveCorner, useWalls } from '../walls/walls.ts'
+import { getWalls, moveCorner, useWalls } from './walls.ts'
 import { setDrag, useEditDrag } from './drag.ts'
-import { SnapMarker } from './SnapMarker.tsx'
+import { SnapMarker } from '../editor/SnapMarker.tsx'
 import { snapCorner } from './snapping.ts'
-import { setStageCursor } from './stageCursor.ts'
-import { toScreen, useViewport } from './viewport.ts'
+import { setStageCursor } from '../editor/stageCursor.ts'
+import { toScreen, useViewport } from '../editor/viewport.ts'
 
 const HANDLE_COLOR = '#0f766e'
 

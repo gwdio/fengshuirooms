@@ -17,7 +17,9 @@ import { initPersistence } from './persistence/engine.ts'
 import { bindPlans } from './persistence/plans.ts'
 import { registerLocalSetting } from './persistence/localSettings.ts'
 import { registerSessionState } from './persistence/sessionState.ts'
-import { isElementTool, useEditorStore, type ElementTool } from './state/editorStore.ts'
+import { registerFeature, isPaletteTool } from './editor/features.ts'
+import { useEditorStore, type ElementTool } from './state/editorStore.ts'
+import { wallsFeature } from './walls/feature.tsx'
 
 // App startup: features plug their data into the shared systems here, then persistence starts.
 // To persist a new feature's data, register its collection (document data, later synced), a
@@ -29,6 +31,9 @@ const HISTORY_STEPS_SAVED = 200
 
 registerCollection(metaCollection)
 registerCollection(wallCollection)
+
+// Editor features (what can be drawn and edited); see editor/features.ts.
+registerFeature(wallsFeature)
 
 registerLocalSetting<boolean>({
   key: 'snapToGrid',
@@ -43,7 +48,7 @@ registerLocalSetting<boolean>({
 
 registerLocalSetting<ElementTool>({
   key: 'lastElement',
-  parse: (raw) => (isElementTool(raw) ? raw : undefined),
+  parse: (raw) => (isPaletteTool(raw) ? raw : undefined),
   get: () => useEditorStore.getState().lastElement,
   set: (lastElement) => useEditorStore.setState({ lastElement }),
   subscribe: (onChange) =>

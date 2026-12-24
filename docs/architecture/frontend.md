@@ -8,12 +8,12 @@ Layout under `apps/web/src/`. Create directories as work lands; don't scaffold e
 
 | Module         | Responsibility                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------- |
-| `boot.ts`      | Startup: registers collections, local settings, and session state; starts persistence       |
+| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence   |
 | `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta       |
-| `walls/`       | The walls feature's reads (`useWalls`) and edits (normalize, then `commitCollection`)       |
+| `walls/`       | The walls feature: data (`walls.ts`), canvas layer, handles, pen and opening tools, drags   |
 | `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching |
 | `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                          |
-| `editor/`      | Konva stage, rendering, tools (wall pen), handles, drags, snapping glue                     |
+| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone   |
 | `state/`       | Non-document UI stores: tool and grid snap, selection, notices, sidebar view                |
 | `panels/`      | Side panels, notice bar                                                                     |
 | `overlays/`    | Planned: clearances, visibility view                                                        |
@@ -29,17 +29,31 @@ either package:
 
 ```
 core:  doc, geometry  ←  model (entities, walls, openings, wall snapping)  ←  units, catalog
-web:   input, doc  ←  state  ←  persistence, walls  ←  editor  ←  panels  ←  App / boot
+web:   input, doc  ←  state  ←  persistence, editor  ←  features (walls)  ←  panels  ←  App / boot
 ```
 
 - Generic layers never import a feature. Features plug in by registering (collections, local
-  settings, session state) or by reacting to `onChanges`.
+  settings, session state, and an `EditorFeature`; below) or by reacting to `onChanges`.
 - Features don't import each other. A cross-feature rule (e.g. furniture snapping to walls) goes
   through core geometry and the other feature's collection data.
-- Known exceptions, to be turned into registration points with the second feature (furniture): the
-  viewport's Fit and first-visit framing read walls; the palette's drop, the delete shortcut,
-  snapping, and the properties panel are wall-specific; `walls/walls.ts` updates the selection
-  directly after a split or merge.
+- Features may use the generic layers directly, e.g. `walls/walls.ts` updates the selection after a
+  split or merge.
+
+### Editor features
+
+`editor/features.ts` is the registry the editor asks instead of importing features. A feature
+(`walls/feature.tsx`) registers once in `boot.ts` and declares:
+
+- `palette`: elements panel entries (label, icon, toolbar `hint`, the tool it picks, a `ghost` drop
+  preview as Konva nodes, and `drop`)
+- `Layers`: its Konva layers, drawn above the grid in registration order
+- `useTool`: a hook run on every canvas render, returning stage handlers and a preview when the
+  active tool is one of its own (the registry is fixed at boot, so hook order is stable)
+- `owns(id)`, `deleteIds`, `bounds` (for Fit and first-visit framing), and a `Properties` section
+  shown when everything selected belongs to it
+
+Deleting a selection goes to each owning feature (`deleteEntities`). Drag-out delete is generic: a
+feature's drag arms `editor/deleteZone.ts`, and the elements panel shows the zone.
 
 ## Document and change stream
 
@@ -101,11 +115,11 @@ choice lives in the elements panel, not the toolbar.
 
 ## Elements panel
 
-`panels/ElementsPanel.tsx` + `editor/palette.ts` (the entries) + `editor/paletteDrag.ts` (the drag).
+`panels/ElementsPanel.tsx` lists every feature's palette entries; `editor/paletteDrag.ts` is the drag.
 Pointer events, not HTML5 drag-and-drop, so mouse and touch behave the same and browser tests can
 drive it. A press that barely moves is a click (pick the tool); otherwise releasing over the canvas
 calls the entry's `drop`, and the canvas shows the entry's `ghost` meanwhile. New droppable kinds
-(furniture) are new `PaletteEntry`s.
+(furniture) are new `PaletteEntry`s in a feature.
 
 ## Persistence
 
@@ -157,7 +171,7 @@ render closure.** Interactive tool state (e.g. the wall pen's chain and press) l
 store for this reason, and render code subscribes to it.
 
 Drags that change the plan (e.g. corner drags) keep their in-progress state in a store and render a
-preview (`previewWalls` in `editor/drag.ts`), committing once on drop.
+preview (`previewWalls` in `walls/drag.ts`), committing once on drop.
 Preview and commit use the same core function, so what you see is what you get.
 
 Draggable Konva nodes whose position comes from props must be put back on drag end
