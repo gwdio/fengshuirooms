@@ -15,6 +15,7 @@ export function EditorCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const tool = useEditorStore((s) => s.tool)
+  const mode = useEditorStore((s) => s.mode)
   const setTool = useEditorStore((s) => s.setTool)
   const select = useSelection((s) => s.select)
   const activeTool = useFeatureTools(tool, () => setTool('select'))
@@ -55,7 +56,9 @@ export function EditorCanvas() {
     >
       <Stage width={size.width} height={size.height} {...handlers}>
         <Grid width={size.width} height={size.height} />
-        {features().map(({ id, Layers }) => Layers && <Layers key={id} tool={tool} />)}
+        {features().map(
+          (f) => f.Layers && <f.Layers key={f.id} tool={tool} active={f.mode === mode} />,
+        )}
         {preview}
         <PaletteGhost />
       </Stage>

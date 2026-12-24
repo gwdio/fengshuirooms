@@ -3,17 +3,29 @@
 Version tags: **V1** = Phases 1–3 (static site), **V2** = Phases 5–6 (backend), **V3** = Phase 7.
 Untagged items are V1. Which phase builds what lives in [the roadmap](../roadmap/README.md).
 
+## Modes
+
+- The header switch picks **Room** (key 1) or **Furniture** (key 2). Once the walls are done people
+  rarely touch them again, so each mode locks the other's content:
+  - **Room**: walls, doors, and windows are editable; furniture is faded and can't be selected.
+  - **Furniture**: furniture is editable; walls are drawn normally but can't be selected or dragged
+    (no corner handles).
+- Switching returns to Select and clears the selection. Undo/redo covers both modes.
+- The mode is remembered per plan in this browser. A plan opened here for the first time starts in
+  Furniture mode if it has walls, Room mode if it's empty.
+
 ## Elements panel and drag in / drag out
 
-- The left panel has an **Elements** tab (more tabs, e.g. furniture, later) listing Wall, Door, and
-  Window. **Click** an entry to pick its tool, or **drag** it onto the canvas to drop one in: doors and
-  windows onto the wall under the pointer, a wall as a 4′ segment at the drop point. Whatever is
-  dropped is selected. There are no per-element hotkeys. Instead **P** ("place") returns to the last
-  used element (Wall if none yet; remembered per browser), and **↑/↓** step through the entries,
-  wrapping around (from Select they act like P). V returns to Select.
-- **Drag out = delete**: drag a wall, door, or window off the canvas. While it's armed, the item turns
-  faded red and the panel shows "Release to delete". Releasing deletes (doors/windows turn back into
-  wall); moving back onto the canvas first cancels.
+- The left panel lists the current mode's elements: Wall, Door, and Window in Room mode; the
+  furniture catalog, grouped by category, in Furniture mode. **Click** an entry to pick its tool, or
+  **drag** it onto the canvas to drop one in: doors and windows onto the wall under the pointer, a
+  wall as a 4′ segment at the drop point, furniture centred on the drop point. Whatever is dropped is
+  selected. There are no per-element hotkeys. Instead **P** ("place") returns to the mode's last used
+  element (the first entry if none yet; remembered per mode and browser), and **↑/↓** step through
+  the mode's entries, wrapping around (from Select they act like P). V returns to Select.
+- **Drag out = delete**: drag a wall, door, window, or piece of furniture off the canvas. While it's
+  armed, the item turns faded red and the panel shows "Release to delete". Releasing deletes
+  (doors/windows turn back into wall); moving back onto the canvas first cancels.
 
 ## Room construction
 
@@ -47,11 +59,16 @@ Doors and windows are segments of the wall itself ([ADR-0013](../decisions/0013-
 
 ## Furniture placement
 
-- Drag, drop, rotate (15° snap by default; free rotation with a modifier key)
-- Rotation handle on selection
-- Snap to grid, walls, and other furniture edges
-- Type-to-input dimensions; resize via handles or numeric input
-- Custom shapes: rectangle and oval with adjustable dimensions
+- Drag a catalog item in, or click it and then click the canvas: one is placed at its default size,
+  selected, and the tool returns to Select
+- Click to select, Shift-click to add/remove; drag to move every selected item
+- A single selected item gets handles: resize from the sides and corners, rotate with the handle
+  above it (15° steps; hold Shift for any angle)
+- Delete / Backspace or drag off the canvas removes; Ctrl/⌘+D duplicates (offset 1′, copy selected)
+- Items show their label, and a heavier line on their front side (sofas, desks, dressers)
+- Snap to grid, walls, and other furniture edges (not yet)
+- Type-to-input dimensions (not yet)
+- Custom shapes: rectangle and oval with adjustable dimensions (not yet)
 
 ## Layers
 

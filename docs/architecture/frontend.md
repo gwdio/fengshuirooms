@@ -6,18 +6,19 @@
 
 Layout under `apps/web/src/`. Create directories as work lands; don't scaffold empty ones.
 
-| Module         | Responsibility                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence   |
-| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta       |
-| `walls/`       | The walls feature: data (`walls.ts`), canvas layer, handles, pen and opening tools, drags   |
-| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching |
-| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                          |
-| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone   |
-| `state/`       | Non-document UI stores: tool and grid snap, selection, notices, sidebar view                |
-| `panels/`      | Side panels, notice bar                                                                     |
-| `overlays/`    | Planned: clearances, visibility view                                                        |
-| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                              |
+| Module         | Responsibility                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence                      |
+| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta                          |
+| `walls/`       | The walls feature (room mode): data (`walls.ts`), canvas layer, handles, pen and opening tools, drags          |
+| `items/`       | The furniture feature (furniture mode): data (`items.ts`), catalog palette, layer with transformer, place tool |
+| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching                    |
+| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                                             |
+| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone                      |
+| `state/`       | Non-document UI stores: mode, tool and grid snap, selection, notices, sidebar view                             |
+| `panels/`      | Side panels, notice bar                                                                                        |
+| `overlays/`    | Planned: clearances, visibility view                                                                           |
+| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                                 |
 
 Pure logic (geometry, snapping, normalization, the document model, snapshots, migrations) lives in
 `packages/core`, not here.
@@ -29,7 +30,7 @@ either package:
 
 ```
 core:  doc, geometry  ←  model (entities, walls, openings, wall snapping)  ←  units, catalog
-web:   input, doc  ←  state  ←  persistence, editor  ←  features (walls)  ←  panels  ←  App / boot
+web:   input, doc  ←  state  ←  persistence, editor  ←  features (walls, items)  ←  panels  ←  App / boot
 ```
 
 - Generic layers never import a feature. Features plug in by registering (collections, local
@@ -42,18 +43,32 @@ web:   input, doc  ←  state  ←  persistence, editor  ←  features (walls)  
 ### Editor features
 
 `editor/features.ts` is the registry the editor asks instead of importing features. A feature
-(`walls/feature.tsx`) registers once in `boot.ts` and declares:
+(`walls/feature.tsx`, `items/feature.tsx`) registers once in `boot.ts` and declares:
 
-- `palette`: elements panel entries (label, icon, toolbar `hint`, the tool it picks, a `ghost` drop
-  preview as Konva nodes, and `drop`)
-- `Layers`: its Konva layers, drawn above the grid in registration order
+- `mode`: the editor mode it's edited in (`room` or `furniture`, `state/editorStore.ts`). Only that
+  mode's palette entries are offered; outside it the feature's content is drawn but inert
+- `palette`: elements panel entries (label, icon, toolbar `hint`, the tool it picks, an optional
+  `group` heading, a `ghost` drop preview as Konva nodes, and `drop`)
+- `Layers`: its Konva layers, drawn above the grid in registration order; given `active` (the
+  editor is in the feature's mode) and must not listen for pointer events when inactive. Layers are
+  `name`d (`walls`, `handles`, `items`) so browser tests find them by name
 - `useTool`: a hook run on every canvas render, returning stage handlers and a preview when the
   active tool is one of its own (the registry is fixed at boot, so hook order is stable)
-- `owns(id)`, `deleteIds`, `bounds` (for Fit and first-visit framing), and a `Properties` section
-  shown when everything selected belongs to it
+- `owns(id)`, `deleteIds`, optional `duplicateIds` (Ctrl/⌘+D), `bounds` (for Fit and first-visit
+  framing), and a `Properties` section shown when everything selected belongs to it
 
-Deleting a selection goes to each owning feature (`deleteEntities`). Drag-out delete is generic: a
-feature's drag arms `editor/deleteZone.ts`, and the elements panel shows the zone.
+Deleting or duplicating a selection goes to each owning feature (`deleteEntities`,
+`duplicateEntities`). Drag-out delete is generic: a
+feature's drag arms `editor/deleteZone.ts` (`trackPointerOffCanvas` reports when the pointer leaves
+the canvas), and the elements panel shows the zone.
+
+### Modes
+
+The header's **Room | Furniture** switch (`editor/ModeSwitch.tsx`, keys 1 / 2) sets
+`useEditorStore.mode`. Switching returns to Select and clears the selection. The mode is per-plan
+session state: a plan opened for the first time in this browser starts in furniture mode if it has
+walls, room mode otherwise. P and ↑/↓ work within the mode, and the last element is remembered per
+mode (local setting `lastElement`, `{ room, furniture }`). Undo history is shared across modes.
 
 ## Document and change stream
 
@@ -115,11 +130,12 @@ choice lives in the elements panel, not the toolbar.
 
 ## Elements panel
 
-`panels/ElementsPanel.tsx` lists every feature's palette entries; `editor/paletteDrag.ts` is the drag.
+`panels/ElementsPanel.tsx` lists the current mode's palette entries, under their `group` headings;
+`editor/paletteDrag.ts` is the drag.
 Pointer events, not HTML5 drag-and-drop, so mouse and touch behave the same and browser tests can
 drive it. A press that barely moves is a click (pick the tool); otherwise releasing over the canvas
 calls the entry's `drop`, and the canvas shows the entry's `ghost` meanwhile. New droppable kinds
-(furniture) are new `PaletteEntry`s in a feature.
+are new `PaletteEntry`s in a feature.
 
 ## Persistence
 
@@ -171,7 +187,9 @@ render closure.** Interactive tool state (e.g. the wall pen's chain and press) l
 store for this reason, and render code subscribes to it.
 
 Drags that change the plan (e.g. corner drags) keep their in-progress state in a store and render a
-preview (`previewWalls` in `walls/drag.ts`), committing once on drop.
+preview (`previewWalls` in `walls/drag.ts`, `previewItems` in `items/drag.ts`), committing once on drop.
+Item resize/rotate uses a Konva `Transformer`, which scales and rotates the node itself; on release
+the node is put back as React last drew it and the result is committed from the document.
 Preview and commit use the same core function, so what you see is what you get.
 
 Draggable Konva nodes whose position comes from props must be put back on drag end

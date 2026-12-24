@@ -2,6 +2,7 @@ import {
   clampScale,
   createPlanMeta,
   History,
+  itemCollection,
   META_ID,
   metaCollection,
   wallCollection,
@@ -18,7 +19,9 @@ import { bindPlans } from './persistence/plans.ts'
 import { registerLocalSetting } from './persistence/localSettings.ts'
 import { registerSessionState } from './persistence/sessionState.ts'
 import { registerFeature, isPaletteTool } from './editor/features.ts'
-import { useEditorStore, type ElementTool } from './state/editorStore.ts'
+import { getCollection } from './doc/docStore.ts'
+import { itemsFeature } from './items/feature.tsx'
+import { isMode, MODES, useEditorStore, type Mode } from './state/editorStore.ts'
 import { wallsFeature } from './walls/feature.tsx'
 
 // App startup: features plug their data into the shared systems here, then persistence starts.
@@ -31,9 +34,12 @@ const HISTORY_STEPS_SAVED = 200
 
 registerCollection(metaCollection)
 registerCollection(wallCollection)
+registerCollection(itemCollection)
 
-// Editor features (what can be drawn and edited); see editor/features.ts.
+// Editor features (what can be drawn and edited); see editor/features.ts. Drawn in this order, so
+// furniture sits above walls.
 registerFeature(wallsFeature)
+registerFeature(itemsFeature)
 
 registerLocalSetting<boolean>({
   key: 'snapToGrid',
@@ -46,14 +52,23 @@ registerLocalSetting<boolean>({
     }),
 })
 
-registerLocalSetting<ElementTool>({
+// The last element used per mode. Stored as { room, furniture }; a bare string is the value saved
+// before modes existed, when every element was a room one.
+registerLocalSetting<Partial<Record<Mode, string>>>({
   key: 'lastElement',
-  parse: (raw) => (isPaletteTool(raw) ? raw : undefined),
-  get: () => useEditorStore.getState().lastElement,
-  set: (lastElement) => useEditorStore.setState({ lastElement }),
+  parse: (raw) => {
+    if (isPaletteTool(raw)) return { room: raw }
+    if (typeof raw !== 'object' || raw === null) return undefined
+    const saved = raw as Record<string, unknown>
+    return Object.fromEntries(
+      MODES.flatMap((m) => (isPaletteTool(saved[m]) ? [[m, saved[m]]] : [])),
+    )
+  },
+  get: () => useEditorStore.getState().lastElements,
+  set: (lastElements) => useEditorStore.setState({ lastElements }),
   subscribe: (onChange) =>
     useEditorStore.subscribe((s, prev) => {
-      if (s.lastElement !== prev.lastElement) onChange()
+      if (s.lastElements !== prev.lastElements) onChange()
     }),
 })
 
@@ -66,6 +81,17 @@ registerSessionState<SavedHistory>({
   enter: (saved, { upgrade }) => {
     const history = saved === undefined ? undefined : History.fromJSON(saved, upgrade)
     if (history) restoreHistory(history)
+  },
+})
+
+// Room or furniture mode, per plan. A first visit opens a plan with walls in furniture mode (the
+// room is usually done by then) and an empty one in room mode.
+registerSessionState<Mode>({
+  key: 'mode',
+  leave: () => useEditorStore.getState().mode,
+  enter: (saved) => {
+    const hasWalls = Object.keys(getCollection(wallCollection.name)).length > 0
+    useEditorStore.getState().setMode(isMode(saved) ? saved : hasWalls ? 'furniture' : 'room')
   },
 })
 

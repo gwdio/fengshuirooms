@@ -1,4 +1,5 @@
 import { EditorCanvas } from './editor/EditorCanvas.tsx'
+import { ModeSwitch } from './editor/ModeSwitch.tsx'
 import { Toolbar } from './editor/Toolbar.tsx'
 import { useEditorShortcuts } from './editor/useEditorShortcuts.ts'
 import { useKeyboardRoot } from './input/useKeyboard.ts'
@@ -24,6 +25,7 @@ export default function App() {
             <h1 className="shrink-0 text-sm text-gray-500">Space Planner</h1>
             <PlanName />
           </div>
+          <ModeSwitch />
           <Toolbar />
         </div>
         <button
