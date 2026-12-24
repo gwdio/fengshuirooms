@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Wall } from '../model/entities.ts'
+import type { Wall } from './entities.ts'
 import { snapTranslation, snapWallPoint, type SnapOptions } from './snap.ts'
 
 const horizontal: Wall = {

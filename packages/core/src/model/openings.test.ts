@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readSnapshot } from '../doc/snapshot.ts'
-import type { Point, Wall } from './entities.ts'
+import type { Point } from '../geometry/geometry.ts'
+import type { Wall } from './entities.ts'
 import {
   deleteSegments,
   flipDoor,

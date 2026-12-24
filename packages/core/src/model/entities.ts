@@ -5,15 +5,12 @@
 //
 // All lengths are inches (ADR-0008).
 
+import type { Point } from '../geometry/geometry.ts'
+
 export type Units = 'imperial' | 'metric'
 export type Layer = 'floor' | 'furniture' | 'elevated'
 export type ItemShape = 'rect' | 'oval'
 export type Facing = 'north' | 'south' | 'east' | 'west'
-
-export interface Point {
-  x: number
-  y: number
-}
 
 /** What a wall segment is: solid wall, or an opening in the wall line (ADR-0013). */
 export type WallKind = 'wall' | 'door' | 'window'

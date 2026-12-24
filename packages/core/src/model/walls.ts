@@ -7,7 +7,8 @@ import {
   isString,
   type CollectionSpec,
 } from '../doc/collection.ts'
-import type { Point, Wall, WallKind } from './entities.ts'
+import type { Point } from '../geometry/geometry.ts'
+import type { Wall, WallKind } from './entities.ts'
 
 // Wall geometry operations. All functions are pure: they take a wall list and return a new one
 // (or the same array when nothing changed). Order is preserved where it matters (merge keeps the

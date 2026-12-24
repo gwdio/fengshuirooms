@@ -1,4 +1,4 @@
-import type { Point } from '../model/entities.ts'
+import type { Point } from './geometry.ts'
 
 // World (inches) ↔ screen (stage pixels) transform for the editor canvas:
 //   screen = world * PX_PER_INCH * scale + offset

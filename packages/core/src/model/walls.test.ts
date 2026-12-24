@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Point, Wall } from './entities.ts'
+import type { Point } from '../geometry/geometry.ts'
+import type { Wall } from './entities.ts'
 import {
   createWall,
   endpointsOf,

@@ -1,5 +1,11 @@
-import type { Point, Wall } from '../model/entities.ts'
-import { closestPointOnSegment, distance, nearestWithin, roundPoint } from './geometry.ts'
+import {
+  closestPointOnSegment,
+  distance,
+  nearestWithin,
+  roundPoint,
+  type Point,
+} from '../geometry/geometry.ts'
+import type { Wall } from './entities.ts'
 
 export type SnapKind = 'endpoint' | 'wall' | 'grid' | 'free'
 

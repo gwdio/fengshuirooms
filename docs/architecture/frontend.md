@@ -6,21 +6,40 @@
 
 Layout under `apps/web/src/`. Create directories as work lands; don't scaffold empty ones.
 
-| Module         | Responsibility                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `boot.ts`      | Startup: registers document collections and local settings, starts persistence                |
-| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta         |
-| `walls/`       | The walls feature's reads (`useWalls`) and edits (normalize, then `commitCollection`)         |
-| `persistence/` | Generic engine: restores and saves registered collections and settings from the change stream |
-| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                            |
-| `editor/`      | Konva stage, rendering, tools (wall pen), handles, drags, snapping glue                       |
-| `state/`       | Non-document UI stores: tool and grid snap, selection, notices                                |
-| `panels/`      | Side panels, notice bar                                                                       |
-| `overlays/`    | Planned: clearances, visibility view                                                          |
-| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                |
+| Module         | Responsibility                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `boot.ts`      | Startup: registers collections, local settings, and session state; starts persistence       |
+| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta       |
+| `walls/`       | The walls feature's reads (`useWalls`) and edits (normalize, then `commitCollection`)       |
+| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching |
+| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                          |
+| `editor/`      | Konva stage, rendering, tools (wall pen), handles, drags, snapping glue                     |
+| `state/`       | Non-document UI stores: tool and grid snap, selection, notices, sidebar view                |
+| `panels/`      | Side panels, notice bar                                                                     |
+| `overlays/`    | Planned: clearances, visibility view                                                        |
+| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                              |
 
 Pure logic (geometry, snapping, normalization, the document model, snapshots, migrations) lives in
 `packages/core`, not here.
+
+### Dependency direction
+
+Imports only point one way (`A ← B`: B imports A), and there are no cycles between folders in
+either package:
+
+```
+core:  doc, geometry  ←  model (entities, walls, openings, wall snapping)  ←  units, catalog
+web:   input, doc  ←  state  ←  persistence, walls  ←  editor  ←  panels  ←  App / boot
+```
+
+- Generic layers never import a feature. Features plug in by registering (collections, local
+  settings, session state) or by reacting to `onChanges`.
+- Features don't import each other. A cross-feature rule (e.g. furniture snapping to walls) goes
+  through core geometry and the other feature's collection data.
+- Known exceptions, to be turned into registration points with the second feature (furniture): the
+  viewport's Fit and first-visit framing read walls; the palette's drop, the delete shortcut,
+  snapping, and the properties panel are wall-specific; `walls/walls.ts` updates the selection
+  directly after a split or merge.
 
 ## Document and change stream
 
@@ -76,7 +95,7 @@ choice lives in the elements panel, not the toolbar.
 
 ## Elements panel
 
-`panels/ElementsPanel.tsx` + `editor/palette.ts` (the entries) + `state/paletteDrag.ts` (the drag).
+`panels/ElementsPanel.tsx` + `editor/palette.ts` (the entries) + `editor/paletteDrag.ts` (the drag).
 Pointer events, not HTML5 drag-and-drop, so mouse and touch behave the same and browser tests can
 drive it. A press that barely moves is a click (pick the tool); otherwise releasing over the canvas
 calls the entry's `drop`, and the canvas shows the entry's `ghost` meanwhile. New droppable kinds
