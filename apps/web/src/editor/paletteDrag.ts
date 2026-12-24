@@ -1,8 +1,8 @@
 import type { Point } from '@space-planner/core'
 import { create } from 'zustand'
-import { clientToStage, isOverCanvas } from '../editor/canvasElement.ts'
-import { dropAndSelect, PALETTE } from '../editor/palette.ts'
-import { useEditorStore } from './editorStore.ts'
+import { clientToStage, isOverCanvas } from './canvasElement.ts'
+import { dropAndSelect, PALETTE } from './palette.ts'
+import { useEditorStore } from '../state/editorStore.ts'
 
 // Dragging an entry out of the elements panel. Pointer events (not HTML5 drag-and-drop) so it
 // works the same for mouse and touch. A press that barely moves is a click: it picks the tool.

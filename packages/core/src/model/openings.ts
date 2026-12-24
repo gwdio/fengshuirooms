@@ -1,6 +1,7 @@
 import { closestPointOnSegment, distance } from '../geometry/geometry.ts'
 import { newId } from './ids.ts'
-import type { Point, Wall } from './entities.ts'
+import type { Point } from '../geometry/geometry.ts'
+import type { Wall } from './entities.ts'
 import { normalizeWalls } from './walls.ts'
 
 // Doors and windows are segments of the wall network (ADR-0013). Placing one cuts a plain wall

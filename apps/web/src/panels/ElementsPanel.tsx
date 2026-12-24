@@ -3,7 +3,7 @@ import { useEditDrag } from '../editor/drag.ts'
 import { PRIORITY } from '../input/keyboard.ts'
 import { useKeyBindings } from '../input/useKeyboard.ts'
 import { isElementTool, useEditorStore } from '../state/editorStore.ts'
-import { beginPaletteDrag, cancelPaletteDrag, usePaletteDrag } from '../state/paletteDrag.ts'
+import { beginPaletteDrag, cancelPaletteDrag, usePaletteDrag } from '../editor/paletteDrag.ts'
 
 // Left side panel. Tabs are ready for more groups (furniture, …); for now there's one tab with
 // everything. Entries: click to pick the tool, drag onto the canvas to drop one in. Dragging
