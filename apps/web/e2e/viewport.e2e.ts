@@ -104,6 +104,7 @@ describe('zoom and pan', () => {
   })
 
   it('keeps the view across a reload', async () => {
+    await app.drawChain([24, 24], [96, 24]) // the view is saved with the plan's session state
     await app.page.click('button[title^="Zoom in"]')
     await app.reload()
     assert.equal(await app.zoomLabel(), '125%')

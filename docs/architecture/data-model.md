@@ -58,8 +58,15 @@ them back), and throws only if the data isn't a snapshot at all. localStorage ke
 [`apps/web/src/persistence/docStorage.ts`](../../apps/web/src/persistence/docStorage.ts).
 
 A browser keeps any number of plans (the plan list shows them). Undo history and the viewport are
-**not** stored with a plan. They're per-plan session state, kept in memory while the tab is open and
-not persisted yet (the last view is also saved as one per-browser setting for reloads).
+**not** stored with a plan. They're per-plan **session state**, saved per browser under
+`session:<planId>` as `{ v, planHash, versions, states }`:
+
+- `planHash` is a hash of the plan's saved data at the time. If the plan's data has changed since
+  (another tab, an import), the session state is ignored and the plan opens as on a first visit.
+- `versions` records each collection's version, so entities saved in the history are upgraded
+  through the same migrations as the plan. History that can't be upgraded is dropped whole.
+- The latest 200 undo steps (plus redo) are kept. Session state isn't shared or synced, and a
+  failed save (storage full) is ignored. It's removed with its plan.
 
 ## Catalog (static, bundled)
 

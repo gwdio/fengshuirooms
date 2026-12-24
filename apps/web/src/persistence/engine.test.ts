@@ -13,7 +13,7 @@ import { DocStorage, memoryStorage } from './docStorage.ts'
 import { initPersistence, type PersistenceHandle } from './engine.ts'
 import type { LocalSetting } from './localSettings.ts'
 import { usePlanIndex } from './planIndex.ts'
-import type { SessionState } from './sessionState.ts'
+import type { SessionContext, SessionState } from './sessionState.ts'
 
 const specs = [metaCollection, wallCollection]
 const W = wallCollection.name
@@ -26,13 +26,19 @@ let handle: PersistenceHandle | undefined
 
 /** A session state that records what it's asked to do, for checking the switch sequence. */
 const events: string[] = []
+let lastCtx: SessionContext | undefined
 const probe: SessionState<string> = {
   key: 'probe',
   leave: () => {
     events.push(`leave ${useDoc.getState().docId}`)
     return `kept by ${useDoc.getState().docId}`
   },
-  enter: (saved) => void events.push(`enter ${useDoc.getState().docId}: ${saved ?? 'first visit'}`),
+  enter: (saved, ctx) => {
+    events.push(
+      `enter ${useDoc.getState().docId}: ${typeof saved === 'string' ? saved : 'first visit'}`,
+    )
+    lastCtx = ctx
+  },
 }
 
 function start(localSettings: LocalSetting[] = []) {
@@ -171,16 +177,72 @@ describe('persistence engine', () => {
       expect(usePlanIndex.getState().plans.map((d) => d.id)).toEqual(['b', 'a'])
     })
 
-    it('switching: session states leave the old plan and enter the new one with what they kept', () => {
+    it('opening a plan, on startup or switching, saves the old session and enters the new one', () => {
       seed('a', writeSnapshot({}, specs))
       seed('b', writeSnapshot({}, specs))
       const p = start()
       p.openDoc('a')
       p.openDoc('b')
-      expect(events).toEqual(['leave b', 'enter a: first visit', 'leave a', 'enter b: kept by b'])
+      expect(events).toEqual([
+        'enter b: first visit', // startup
+        'leave b',
+        'enter a: first visit',
+        'leave a',
+        'enter b: kept by b',
+      ])
+      expect(mem.getItem('space-planner:session:a')).not.toBeNull()
       events.length = 0
-      p.deleteDoc('b') // the deleted plan's state is dropped, not kept
-      expect(events).toEqual(['leave b', 'enter a: kept by a'])
+      p.deleteDoc('b') // the deleted plan's session is removed, not saved
+      expect(events).toEqual(['enter a: kept by a'])
+      expect(mem.getItem('space-planner:session:b')).toBeNull()
+    })
+
+    it('session state survives a restart', () => {
+      seed('a', writeSnapshot({}, specs))
+      start().stop() // saves on stop, like closing the page
+      handle = undefined
+      events.length = 0
+      start()
+      expect(events).toEqual(['enter a: kept by a'])
+    })
+
+    it("ignores saved session state once the plan's saved data has changed", () => {
+      seed('a', writeSnapshot({}, specs))
+      start().stop()
+      handle = undefined
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs)) // e.g. edited in another tab
+      events.length = 0
+      start()
+      expect(events).toEqual(['enter a: first visit'])
+    })
+
+    it("doesn't save session state over unsaved changes", () => {
+      const p = start()
+      seed(useDoc.getState().docId, writeSnapshot({}, specs))
+      mem.setItem = ((orig) =>
+        function (this: unknown, k: string, v: string) {
+          if (k.startsWith('space-planner:doc:')) throw new Error('full')
+          orig.call(mem, k, v)
+        })(mem.setItem)
+      commitCollection(W, [w1])
+      p.stop()
+      handle = undefined
+      expect(mem.getItem(`space-planner:session:${useDoc.getState().docId}`)).toBeNull()
+    })
+
+    it('upgrades entities saved with a session from the collection version they were saved at', () => {
+      seed('a', writeSnapshot({}, specs))
+      const p = start()
+      p.stop()
+      handle = undefined
+      const record = JSON.parse(mem.getItem('space-planner:session:a')!)
+      record.versions.walls = 1
+      mem.setItem('space-planner:session:a', JSON.stringify(record))
+      start()
+      const v1 = { id: 'old', start: { x: 0, y: 0 }, end: { x: 96, y: 0 }, thickness: 4.5 }
+      expect(lastCtx!.upgrade(W, v1)).toMatchObject({ id: 'old', kind: 'wall' })
+      expect(lastCtx!.upgrade(W, { id: 'junk' })).toBeUndefined()
+      expect(lastCtx!.upgrade('furniture', { id: 'x' })).toBeUndefined()
     })
 
     it('stays on the current plan when the other one is unreadable', () => {
@@ -189,7 +251,7 @@ describe('persistence engine', () => {
       const p = start()
       expect(p.openDoc('bad')).toBe(false)
       expect(useDoc.getState().docId).toBe('good')
-      expect(events).toEqual([]) // never left
+      expect(events).toEqual(['enter good: first visit']) // startup only; never left
       expect(useNoticeStore.getState().notice).toMatch(/Couldn't open that plan/)
     })
 

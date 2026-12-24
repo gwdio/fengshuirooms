@@ -83,6 +83,21 @@ describe('plan list', () => {
     assert.deepEqual(await app.walls(), [])
   })
 
+  it("a plan's undo history and view are still there after a reload, even if it wasn't open", async () => {
+    await app.drawChain([24, 24], [96, 24], [96, 96])
+    await app.chord('Control+=')
+    const zoomed = await app.zoomLabel()
+    await newPlan('Other')
+    await closeMenu()
+    await app.drawChain([24, 48], [96, 48])
+    await app.reload()
+    assert.equal(await name(), 'Other')
+    await switchTo('Untitled plan')
+    assert.equal(await app.zoomLabel(), zoomed)
+    await undo()
+    assert.deepEqual(await app.walls(), ['24,24,96,24'])
+  })
+
   it('each plan keeps its own undo history', async () => {
     await app.drawChain([24, 24], [96, 24])
     await newPlan('Other')

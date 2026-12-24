@@ -11,7 +11,7 @@ Suggested order — each item is roughly one PR:
 - [x] Undo/redo as forward revert commits: selective (never clobbers newer changes), labelled, Mod+Z / Mod+Shift+Z / Mod+Y and toolbar buttons (ADR-0012)
 - [x] Document model + change stream; generic persistence engine (collections and local settings plug in): autosave, restore on start, per-collection versions, damaged-data tolerance (ADR-0011)
 - [x] Plan list: create / rename / delete / switch plans (Plans sidebar; switching = leave / load / enter, with per-plan session state (undo history, viewport) kept in memory; undo compares by content hash)
-- [ ] Session persistence 2: save per-plan session state per browser (undo history, viewport, later others), reset when the plan's content hash no longer matches; stored history migrated forward with its collections
+- [x] Session persistence 2: save per-plan session state per browser (undo history, viewport, later others), reset when the plan's content hash no longer matches; stored history migrated forward with its collections
 - [ ] Reversible migrations: every collection migration gets a down step, and core can turn a snapshot back into the previous version (walls v2→v1 first)
 
 - [x] Browser tests (`npm run e2e`): headless Firefox, covering keyboard and wall editing

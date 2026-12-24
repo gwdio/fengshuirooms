@@ -62,12 +62,37 @@ describe('undo / redo', () => {
     assert.deepEqual(await app.walls(), [])
   })
 
-  it('undone state is saved; history itself starts fresh after a reload', async () => {
+  it('undo and redo carry on after a reload', async () => {
     await app.drawChain([24, 24], [96, 24], [96, 96])
     await undo()
     await app.reload()
     assert.deepEqual(await app.walls(), ['24,24,96,24'])
+    await redo()
+    assert.deepEqual(await app.walls(), ['24,24,96,24', '96,24,96,96'])
     await undo()
-    assert.deepEqual(await app.walls(), ['24,24,96,24'])
+    await undo()
+    assert.deepEqual(await app.walls(), [])
+  })
+
+  it('history saved with a plan is dropped if the plan changed elsewhere since', async () => {
+    await app.drawChain([24, 24], [96, 24])
+    await app.reload() // saves the plan and its session state
+    const id = (await app.storage('activeDocId'))!
+    const snap = JSON.parse((await app.storage(`doc:${id}`))!)
+    // As if another tab renamed it (this plan has no stored meta yet; a missing one reads as defaults).
+    snap.collections.meta.entities = [
+      { id: 'plan', name: 'Renamed elsewhere', units: 'imperial', createdAt: 1 },
+    ]
+    await app.setStorage(`doc:${id}`, JSON.stringify(snap))
+    await app.page.evaluate(() => {
+      // Don't let this page save over the edit on its way out.
+      for (const type of ['pagehide', 'visibilitychange']) {
+        window.addEventListener(type, (e) => e.stopImmediatePropagation(), { capture: true })
+      }
+    })
+    await app.reload()
+    assert.equal(await app.page.$eval('button[title="Nothing to undo"]', () => true), true)
+    await undo()
+    assert.deepEqual(await app.walls(), ['24,24,96,24']) // untouched by the edit, still not undone
   })
 })

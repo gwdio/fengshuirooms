@@ -93,9 +93,10 @@ Toggleable overlay. Full spec in [visibility.md](visibility.md).
   a **Plans** button that turns the left sidebar into the plan list: switch, rename, delete, or
   start a new plan (at the top of the list). Esc, ×, or any edit to the design goes back to the
   elements; selecting doesn't. Plan names are unique (ignoring case), and renaming isn't undoable.
-- Each plan keeps its undo history and view while you switch between plans. Opening a plan for the
-  first time is the same as loading it fresh (empty history, plan framed). History and per-plan
-  views are not saved yet: after a reload, history is empty
+- Each plan keeps its undo history (latest 200 steps) and view in this browser, across switching
+  plans and reloads. Opening a plan for the first time is the same as loading it fresh (empty
+  history, plan framed), and so is opening one whose data changed elsewhere since (e.g. in another
+  tab). History is never part of the plan, so it isn't shared
 - Multiple layouts per plan (Option A vs Option B)
 - Annotations / sticky notes
 - Cloud save, anonymous-friendly — **V2**

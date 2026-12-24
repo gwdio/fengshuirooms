@@ -38,7 +38,7 @@ for undo to work "as forward commits, like git history".
 ## Consequences
 
 - Undo and redo are persisted and (later) synced like any edit, with no special cases downstream.
-- History is in memory only. Reloading keeps the undone state but starts an empty history.
+- ~~History is in memory only.~~ Superseded below: history is saved per plan and browser.
 - Batches marked `undoable: false` (plan housekeeping such as renaming) are logged but never
   enter undo or redo. Because undo is whole-entity, undoing an edit to the same entity (e.g. a
   units change, also on `meta`) is skipped once such a batch has changed it.
@@ -46,8 +46,12 @@ for undo to work "as forward commits, like git history".
   content hash (`entityHash`), with object identity as a fast path, so undo survives re-reading a
   plan from storage. History still resets on `load`, but switching plans keeps each plan's
   history as session state and hands it back on return (see frontend.md, "Plan list and
-  switching"). It's never part of the plan itself. Persisting it per browser is the "session
-  persistence 2" roadmap item.
+  switching"). It's never part of the plan itself.
+- _Amended 2026-12-24 (session persistence):_ that session state is saved per browser
+  (`session:<planId>`), so history survives reloads: the latest 200 undo steps plus redo. It's
+  tied to a hash of the plan's saved data and ignored if the plan changed since. Saved entities are
+  upgraded with the collection migrations, and the content hashes recomputed, so undo keeps
+  working across an app update; history that can't be upgraded is dropped whole.
 - A partial revert (some entities skipped) could leave walls un-normalized, e.g. if a peer moved one
   wall of a merged pair. That's acceptable for now and fits the Phase 6 normalization question in
   ADR-0011.

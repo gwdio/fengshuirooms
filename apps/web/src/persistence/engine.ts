@@ -1,6 +1,9 @@
 import {
+  hashString,
+  isObject,
   newId,
   readSnapshot,
+  upgradeEntity,
   SnapshotError,
   writeSnapshot,
   type CollectionSpec,
@@ -12,7 +15,7 @@ import { onChanges, replaceDoc, useDoc } from '../doc/docStore.ts'
 import { useNoticeStore } from '../state/noticeStore.ts'
 import { DocStorage, memoryStorage, type StorageLike } from './docStorage.ts'
 import { registeredLocalSettings, type LocalSetting } from './localSettings.ts'
-import { registeredSessionStates, type SessionState } from './sessionState.ts'
+import { registeredSessionStates, type SessionContext, type SessionState } from './sessionState.ts'
 import { usePlanIndex } from './planIndex.ts'
 
 // Persistence engine. It doesn't know about walls or any other feature: it restores and saves
@@ -25,9 +28,9 @@ import { usePlanIndex } from './planIndex.ts'
 // - Then: every non-'load' change batch (local edits now; undo and remote changes later) schedules
 //   a save. Saves are debounced and flushed when the page is hidden or closed.
 // - The handle opens, creates, and deletes documents (the plan list). Switching is a fixed sequence:
-//   save the current document, let every session state leave it (kept in memory by document id),
-//   load the next one exactly as on startup, then let every session state enter it with what it
-//   kept (or nothing on a first visit). The saved index is mirrored in usePlanIndex for the UI.
+//   save the current document and its session state (sessionState.ts), load the next one, then let
+//   every session state enter it with what it saved last time (or nothing on a first visit).
+//   Startup is the same minus the first step. The saved index is mirrored in usePlanIndex.
 
 export interface PersistenceOptions {
   storage?: StorageLike
@@ -58,8 +61,6 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
   const specs = opts.collections ?? registeredCollections()
   const settings = opts.localSettings ?? registeredLocalSettings()
   const sessionStates = opts.sessionStates ?? registeredSessionStates()
-  /** Session state left behind in each document, by document id then state key. */
-  const kept = new Map<string, Record<string, unknown>>()
   const docName = opts.docName ?? (() => 'Untitled plan')
   const notice = useNoticeStore.getState()
 
@@ -88,17 +89,43 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     replaceDoc(id, result.collections)
   }
 
-  /** Session states leave the open document; `keep: false` discards what they hand back. */
-  function leave(keep = true) {
+  /**
+   * Saves the open document's session state, tied to a hash of its saved data. Call after flush.
+   * Skipped if the document was never saved or has unsaved changes (the hash wouldn't match).
+   */
+  function saveSession() {
+    if (sessionStates.length === 0 || dirty) return
     const docId = useDoc.getState().docId
-    const out: Record<string, unknown> = {}
-    for (const state of sessionStates) out[state.key] = state.leave()
-    if (keep) kept.set(docId, out)
+    const raw = storage.read(docId)
+    if (raw === null) return
+    const record: SessionRecord = {
+      v: 1,
+      planHash: hashString(raw),
+      versions: Object.fromEntries(specs.map((s) => [s.name, s.version])),
+      states: Object.fromEntries(sessionStates.map((s) => [s.key, s.leave()])),
+    }
+    try {
+      storage.writeSession(docId, JSON.stringify(record))
+    } catch {
+      // Session state is a convenience; if storage is full, coming back is a first visit.
+    }
   }
 
+  /** Every session state enters the just-loaded document `id` with its saved state, if still valid. */
   function enter(id: string) {
-    const saved = kept.get(id)
-    for (const state of sessionStates) state.enter(saved?.[state.key])
+    const raw = storage.read(id)
+    const saved = raw === null ? undefined : storage.readSession(id)
+    const record = isSessionRecord(saved) && saved.planHash === hashString(raw!) ? saved : undefined
+    const ctx: SessionContext = {
+      upgrade(collection, value) {
+        const spec = specs.find((s) => s.name === collection)
+        const from = record?.versions[collection]
+        if (!spec || typeof from !== 'number' || from > spec.version) return undefined
+        const entity = upgradeEntity(spec, from, value)
+        return entity === 'no-migration' ? undefined : entity
+      },
+    }
+    for (const state of sessionStates) state.enter(record?.states[state.key], ctx)
   }
 
   const startId = storage.activeId() ?? storage.list()[0]?.id
@@ -114,11 +141,12 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
       )
     }
   }
-  refreshIndex()
-
   let timer: ReturnType<typeof setTimeout> | undefined
   let dirty = false
   let failing = false
+
+  enter(useDoc.getState().docId)
+  refreshIndex()
 
   function flush() {
     clearTimeout(timer)
@@ -149,16 +177,21 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     timer = setTimeout(flush, opts.saveDelayMs ?? 400)
   })
 
+  /** Saves the document and its session state (page hidden or closed, switching away). */
+  function saveAll() {
+    flush()
+    saveSession()
+  }
   const onHide = () => {
-    if (document.visibilityState === 'hidden') flush()
+    if (document.visibilityState === 'hidden') saveAll()
   }
   const hasDom = typeof window !== 'undefined'
   if (hasDom) {
-    window.addEventListener('pagehide', flush)
+    window.addEventListener('pagehide', saveAll)
     document.addEventListener('visibilitychange', onHide)
   }
 
-  function openDoc(id: string, keepCurrent = true): boolean {
+  function openDoc(id: string): boolean {
     if (id === useDoc.getState().docId) return true
     flush()
     const raw = storage.read(id)
@@ -175,7 +208,7 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
       notice.show(`Couldn't open that plan (${e.message}). Its data is left untouched.`)
       return false
     }
-    leave(keepCurrent)
+    saveSession()
     load(id, raw, result)
     enter(id)
     storage.setActiveId(id)
@@ -183,9 +216,8 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     return true
   }
 
-  function createDoc(keepCurrent = true): string {
-    flush()
-    leave(keepCurrent)
+  function createDoc(): string {
+    saveAll()
     const id = newId()
     const collections = (opts.newDoc ?? (() => ({})))(storage.list().map((d) => d.name))
     try {
@@ -203,13 +235,13 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
   }
 
   function deleteDoc(id: string): void {
-    storage.remove(id)
-    kept.delete(id)
+    storage.remove(id) // also its session state
     if (id === useDoc.getState().docId) {
       clearTimeout(timer)
       dirty = false // don't save the deleted plan back
       const next = storage.list()[0]
-      if (!next || !openDoc(next.id, false)) createDoc(false)
+      // Nothing is saved for the deleted plan: its data is gone, so saveSession skips it.
+      if (!next || !openDoc(next.id)) createDoc()
     }
     refreshIndex()
   }
@@ -220,15 +252,35 @@ export function initPersistence(opts: PersistenceOptions = {}): PersistenceHandl
     createDoc,
     deleteDoc,
     stop() {
-      flush()
+      saveAll()
       stopChanges()
       stopSettings.forEach((stop) => stop())
       if (hasDom) {
-        window.removeEventListener('pagehide', flush)
+        window.removeEventListener('pagehide', saveAll)
         document.removeEventListener('visibilitychange', onHide)
       }
     },
   }
+}
+
+/** What's saved per plan under `session:<id>`. */
+interface SessionRecord {
+  v: 1
+  /** hashString of the plan's saved data when this was saved; any other value means it changed. */
+  planHash: number
+  /** Collection versions the saved entities were written with, for upgrading them. */
+  versions: Record<string, number>
+  states: Record<string, unknown>
+}
+
+function isSessionRecord(v: unknown): v is SessionRecord {
+  return (
+    isObject(v) &&
+    v.v === 1 &&
+    typeof v.planHash === 'number' &&
+    isObject(v.versions) &&
+    isObject(v.states)
+  )
 }
 
 function browserStorage(): StorageLike {
