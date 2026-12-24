@@ -76,3 +76,10 @@ export function fitTo(points: readonly Point[]): void {
 export function fitToPlan(): void {
   fitTo(endpointsOf(getWalls()))
 }
+
+/** The view for a plan just opened: framed, or the default view if it's empty. */
+export function showPlan(): void {
+  const points = endpointsOf(getWalls())
+  if (points.length === 0) useViewport.setState(DEFAULT_VIEWPORT)
+  else fitTo(points)
+}

@@ -1,22 +1,26 @@
 import {
   clampScale,
+  createPlanMeta,
   META_ID,
   metaCollection,
   wallCollection,
+  type History,
   type PlanMeta,
   type Viewport,
 } from '@space-planner/core'
+import { restoreHistory, takeHistory } from './doc/history.ts'
 import { initPanTool } from './editor/panTool.ts'
-import { useViewport } from './editor/viewport.ts'
+import { showPlan, useViewport } from './editor/viewport.ts'
 import { registerCollection } from './doc/collections.ts'
-import './doc/history.ts' // starts recording the change stream
 import { initPersistence } from './persistence/engine.ts'
+import { bindPlans } from './persistence/plans.ts'
 import { registerLocalSetting } from './persistence/localSettings.ts'
+import { registerSessionState } from './persistence/sessionState.ts'
 import { isElementTool, useEditorStore, type ElementTool } from './state/editorStore.ts'
 
 // App startup: features plug their data into the shared systems here, then persistence starts.
-// To persist a new feature's data, register its collection (document data, later synced) or a
-// local setting (per-browser preference).
+// To persist a new feature's data, register its collection (document data, later synced), a
+// local setting (per-browser preference), or session state (per plan, restored on switching back).
 
 registerCollection(metaCollection)
 registerCollection(wallCollection)
@@ -57,9 +61,30 @@ registerLocalSetting<Viewport>({
   subscribe: (onChange) => useViewport.subscribe(onChange),
 })
 
+// Session state: what switching back to a plan restores. A first visit is a plain load: empty
+// history (the load already reset it) and the plan framed.
+registerSessionState<History>({
+  key: 'history',
+  leave: takeHistory,
+  enter: (saved) => saved && restoreHistory(saved),
+})
+
+registerSessionState<Viewport>({
+  key: 'viewport',
+  leave: () => useViewport.getState(),
+  enter: (saved) => (saved ? useViewport.setState(saved) : showPlan()),
+})
+
 initPanTool()
 
-initPersistence({
-  docName: (c) =>
-    (c[metaCollection.name]?.[META_ID] as PlanMeta | undefined)?.name ?? 'Untitled plan',
-})
+bindPlans(
+  initPersistence({
+    docName: (c) =>
+      (c[metaCollection.name]?.[META_ID] as PlanMeta | undefined)?.name ?? 'Untitled plan',
+    newDoc: (taken) => {
+      let name = 'Untitled plan'
+      for (let n = 2; taken.includes(name); n++) name = `Untitled plan ${n}`
+      return { [metaCollection.name]: { [META_ID]: createPlanMeta(name) } }
+    },
+  }),
+)

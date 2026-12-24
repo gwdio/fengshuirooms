@@ -11,5 +11,6 @@
 - [ ] Multiple layouts per plan + switcher (A/B comparison)
 - [ ] Room templates: rectangle, L-shape, studio with alcove
 - [ ] Catalog to ~80 items; recents/favorites in the panel
+- [ ] Link sharing: a "Shared plans" group in the plan menu for plans opened from a share link (the plan carries an owner id in its meta and the link); "My plans" stays the default
 
 **Exit:** a floorplan PDF can go from upload to furnished layout without hand-measuring walls.

@@ -56,5 +56,10 @@ there's no unit of change smaller than "the whole plan" to save, undo, or send t
   same wall at once, each split creates pieces with random ids, and the merged result can overlap.
   Candidate fixes are deterministic ids for derived pieces (from host id + cut point), or
   re-normalizing on the server. This is deliberately left for when sync exists.
+- _Amended 2026-11-23:_ the app only migrates forward (everyone runs the latest version, so old
+  apps never read newer data), but every migration must be reversible for the data: newer JSON can
+  be turned back into the previous version, possibly losing what that version can't represent. This
+  will add a down step to `CollectionSpec` migrations (roadmap item). See
+  [data-model.md](../architecture/data-model.md#invariants).
 - Whole-entity granularity means two people editing different fields of the same wall conflict, and
   one edit wins. That's fine for walls; revisit if entities get large.

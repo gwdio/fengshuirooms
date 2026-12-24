@@ -12,6 +12,8 @@ import { useNoticeStore } from '../state/noticeStore.ts'
 import { DocStorage, memoryStorage } from './docStorage.ts'
 import { initPersistence, type PersistenceHandle } from './engine.ts'
 import type { LocalSetting } from './localSettings.ts'
+import { usePlanIndex } from './planIndex.ts'
+import type { SessionState } from './sessionState.ts'
 
 const specs = [metaCollection, wallCollection]
 const W = wallCollection.name
@@ -22,12 +24,25 @@ let mem: ReturnType<typeof memoryStorage>
 let docs: DocStorage
 let handle: PersistenceHandle | undefined
 
+/** A session state that records what it's asked to do, for checking the switch sequence. */
+const events: string[] = []
+const probe: SessionState<string> = {
+  key: 'probe',
+  leave: () => {
+    events.push(`leave ${useDoc.getState().docId}`)
+    return `kept by ${useDoc.getState().docId}`
+  },
+  enter: (saved) => void events.push(`enter ${useDoc.getState().docId}: ${saved ?? 'first visit'}`),
+}
+
 function start(localSettings: LocalSetting[] = []) {
   handle = initPersistence({
     storage: mem,
     collections: specs,
     localSettings,
-    docName: () => 'Test plan',
+    sessionStates: [probe],
+    docName: (c) => (c.meta?.plan as { name?: string } | undefined)?.name ?? 'Test plan',
+    newDoc: (taken) => ({ meta: toEntityMap([createPlanMeta(`New ${taken.length + 1}`)]) }),
     saveDelayMs: 60_000, // tests flush explicitly
   })
   return handle
@@ -42,6 +57,7 @@ function seed(id: string, data: unknown) {
 }
 
 beforeEach(() => {
+  events.length = 0
   mem = memoryStorage()
   docs = new DocStorage(mem)
   replaceDoc('fresh', {})
@@ -139,5 +155,67 @@ describe('persistence engine', () => {
     commitCollection(W, [w1, w2])
     p.flush()
     expect(useNoticeStore.getState().notice).toBeNull()
+  })
+
+  describe('plan list', () => {
+    it('opens another plan after saving the current one', () => {
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      seed('b', writeSnapshot({ [W]: toEntityMap([w2]) }, specs))
+      const p = start()
+      expect(useDoc.getState().docId).toBe('b')
+      commitCollection(W, [w2, w1])
+      expect(p.openDoc('a')).toBe(true)
+      expect(Object.keys(getCollection(W))).toEqual([w1.id])
+      expect(docs.activeId()).toBe('a')
+      expect(Object.keys(JSON.parse(docs.read('b')!).collections.walls.entities)).toHaveLength(2)
+      expect(usePlanIndex.getState().plans.map((d) => d.id)).toEqual(['b', 'a'])
+    })
+
+    it('switching: session states leave the old plan and enter the new one with what they kept', () => {
+      seed('a', writeSnapshot({}, specs))
+      seed('b', writeSnapshot({}, specs))
+      const p = start()
+      p.openDoc('a')
+      p.openDoc('b')
+      expect(events).toEqual(['leave b', 'enter a: first visit', 'leave a', 'enter b: kept by b'])
+      events.length = 0
+      p.deleteDoc('b') // the deleted plan's state is dropped, not kept
+      expect(events).toEqual(['leave b', 'enter a: kept by a'])
+    })
+
+    it('stays on the current plan when the other one is unreadable', () => {
+      seed('bad', '{nope')
+      seed('good', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      const p = start()
+      expect(p.openDoc('bad')).toBe(false)
+      expect(useDoc.getState().docId).toBe('good')
+      expect(events).toEqual([]) // never left
+      expect(useNoticeStore.getState().notice).toMatch(/Couldn't open that plan/)
+    })
+
+    it('creates a plan that is stored and listed right away', () => {
+      const p = start()
+      const id = p.createDoc()
+      expect(useDoc.getState().docId).toBe(id)
+      expect(docs.activeId()).toBe(id)
+      expect(usePlanIndex.getState().plans).toMatchObject([{ id, name: 'New 1' }])
+    })
+
+    it('deleting the open plan opens the most recent other one, or a new plan', () => {
+      seed('a', writeSnapshot({ [W]: toEntityMap([w1]) }, specs))
+      seed('b', writeSnapshot({ [W]: toEntityMap([w2]) }, specs))
+      docs.backup('b', 'old')
+      const p = start()
+      commitCollection(W, []) // pending save of the plan about to be deleted
+      p.deleteDoc('b')
+      expect(useDoc.getState().docId).toBe('a')
+      expect(docs.read('b')).toBeNull()
+      expect(mem.getItem('space-planner:doc-backup:b')).toBeNull()
+      p.flush()
+      expect(docs.read('b')).toBeNull() // not written back
+      p.deleteDoc('a')
+      expect(usePlanIndex.getState().plans).toHaveLength(1)
+      expect(useDoc.getState().docId).toBe(usePlanIndex.getState().plans[0]!.id)
+    })
   })
 })

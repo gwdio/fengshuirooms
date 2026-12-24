@@ -30,6 +30,11 @@ export interface ChangeBatch {
   changes: readonly EntityChange[]
   /** Human-readable description, e.g. "Move corner". Shown in history. */
   label?: string
+  /**
+   * false for plan housekeeping that isn't an edit to the design (e.g. renaming the plan): saved
+   * and synced like any change, but never offered for undo.
+   */
+  undoable?: false
 }
 
 /** A batch as it was applied: `previous[i]` is what `changes[i]` replaced (null if it didn't exist). */

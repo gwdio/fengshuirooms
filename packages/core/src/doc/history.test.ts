@@ -34,7 +34,11 @@ function setup() {
     return r
   }
   const value = (id: string) => (docs.t?.[id] as (Entity & { v: number }) | undefined)?.v
-  return { history, apply, put, undo, redo, value, docs: () => docs }
+  /** Replaces every entity with an equal copy, as re-reading the document from storage does. */
+  const reread = () => {
+    docs = JSON.parse(JSON.stringify(docs)) as DocCollections
+  }
+  return { history, apply, put, undo, redo, value, reread, docs: () => docs }
 }
 
 describe('History', () => {
@@ -118,14 +122,58 @@ describe('History', () => {
     expect(h.value('a')).toBeUndefined()
   })
 
-  it('does not offer remote changes for undo, and resets on load', () => {
+  it('logs non-undoable batches without touching undo or redo', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.undo()
+    h.apply({
+      origin: 'local',
+      undoable: false,
+      changes: [{ collection: 't', id: 'n', value: { id: 'n' } as Entity }],
+    })
+    expect(h.history.canRedo()).toBe(true)
+    expect(h.history.canUndo()).toBe(false)
+    expect(h.history.log()).toHaveLength(3)
+  })
+
+  it('does not offer remote changes for undo', () => {
     const h = setup()
     h.apply({ origin: 'remote', changes: [{ collection: 't', id: 'r', value: { id: 'r' } }] })
     expect(h.history.canUndo()).toBe(false)
+  })
+
+  it('ignores load batches; clearing is up to the caller', () => {
+    const h = setup()
     h.put('a', 1)
     h.apply({ origin: 'load', changes: [] })
+    expect(h.history.canUndo()).toBe(true)
+    h.history.clear()
     expect(h.history.canUndo()).toBe(false)
     expect(h.history.log()).toEqual([])
+  })
+
+  it('still undoes and redoes after the document is re-read as equal copies', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.put('a', 2)
+    h.reread()
+    h.undo()
+    expect(h.value('a')).toBe(1)
+    h.reread()
+    h.redo()
+    expect(h.value('a')).toBe(2)
+  })
+
+  it('after a re-read, still leaves alone entities that really changed', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.reread()
+    h.apply({
+      origin: 'remote',
+      changes: [{ collection: 't', id: 'a', value: { id: 'a', v: 9 } as Entity }],
+    })
+    expect(h.undo()).toBeUndefined()
+    expect(h.value('a')).toBe(9)
   })
 
   it('restores deleted entities as the same objects', () => {

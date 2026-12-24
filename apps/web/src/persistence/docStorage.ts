@@ -52,6 +52,7 @@ export class DocStorage {
 
   remove(id: string): void {
     this.storage.removeItem(`${P}doc:${id}`)
+    this.storage.removeItem(`${P}doc-backup:${id}`)
     this.storage.setItem(INDEX, JSON.stringify(this.list().filter((d) => d.id !== id)))
     if (this.activeId() === id) this.storage.removeItem(ACTIVE)
   }
