@@ -1,4 +1,5 @@
-import type { Facing, PlacedItem } from '@space-planner/core'
+import { labelPlacement, type Facing, type PlacedItem } from '@space-planner/core'
+import Konva from 'konva'
 import { Ellipse, Line, Rect, Text } from 'react-konva'
 import { pxPerInch } from '../editor/viewport.ts'
 import { ITEM_COLORS } from './colors.ts'
@@ -33,23 +34,40 @@ export function ItemShape({
         <Rect x={-w / 2} y={-h / 2} width={w} height={h} {...outline} />
       )}
       {item.frontFace && <FrontEdge facing={item.frontFace} w={w} h={h} color={stroke} />}
-      {item.label && w > 36 && h > 14 && (
-        <Text
-          text={item.label}
-          x={-w / 2 + 2}
-          y={-h / 2}
-          width={w - 4}
-          height={h}
-          align="center"
-          verticalAlign="middle"
-          fontSize={11}
-          fill="#44403c"
-          wrap="none"
-          ellipsis
-          listening={false}
-        />
-      )}
+      {item.label && <Label item={item} text={item.label} w={w} h={h} />}
     </>
+  )
+}
+
+const FONT_SIZE = 11
+const measurer = new Konva.Text({ fontSize: FONT_SIZE })
+
+/**
+ * The item's label: horizontal on screen when it fits inside the item, otherwise along its longer
+ * side, never upside down (core `labelPlacement`). Drawn inside the item's rotated group, so it
+ * turns back by the item's rotation.
+ */
+function Label({ item, text, w, h }: { item: PlacedItem; text: string; w: number; h: number }) {
+  const size = measurer.measureSize(text)
+  const place = labelPlacement(item, { width: w, height: h }, size)
+  if (!place || place.maxLength < FONT_SIZE * 2) return null
+  const width = Math.min(size.width, place.maxLength)
+  return (
+    <Text
+      name="item-label"
+      text={text}
+      width={width}
+      height={size.height}
+      offsetX={width / 2}
+      offsetY={size.height / 2}
+      rotation={place.angle - item.rotation}
+      align="center"
+      fontSize={FONT_SIZE}
+      fill="#44403c"
+      wrap="none"
+      ellipsis
+      listening={false}
+    />
   )
 }
 

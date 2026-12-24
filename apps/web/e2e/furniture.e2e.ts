@@ -137,6 +137,41 @@ describe('modes and furniture', () => {
     assert.deepEqual(geometry((await app.items())[0]!).slice(0, 4), [100, 100, 48, 24])
   })
 
+  it('labels stay horizontal if they fit, else run along the item, never upside down', async () => {
+    await app.key('2')
+    /** On-screen angles of every item label, in degrees (normalized to (-180, 180]). */
+    const labelAngles = () =>
+      app.page.evaluate(() =>
+        window.Konva.stages[0]!.find('.item-label').map((t) => {
+          const a = ((Math.round(t.getAbsoluteRotation()) % 360) + 360) % 360
+          return a > 180 ? a - 360 : a
+        }),
+      )
+    /** Rotates the selected item by dragging its handle to a point `dx`, `dy` px from (cx, cy) in. */
+    const rotateTo = async (cx: number, cy: number, dx: number, dy: number) => {
+      const [x, y] = app.canvasPx(cx * 4 + dx, cy * 4 + dy)
+      await dragPage(await anchor('rotater'), { x, y })
+    }
+
+    // Plenty of room: horizontal whichever way the table is turned.
+    await app.dropFromPanel('item:coffee-table', 100, 100)
+    await rotateTo(100, 100, 120, 0) // 90°
+    assert.equal(geometry((await app.items())[0]!)[4], 90)
+    assert.deepEqual(await labelAngles(), [0])
+    await app.key('Delete')
+
+    // A bookshelf on end is too narrow for horizontal text: the label runs along it, reading
+    // down (90°) whether the shelf is turned 90° or 270°.
+    await app.dropFromPanel('item:bookshelf', 100, 100)
+    assert.deepEqual(await labelAngles(), [0])
+    await rotateTo(100, 100, 120, 0)
+    assert.equal(geometry((await app.items())[0]!)[4], 90)
+    assert.deepEqual(await labelAngles(), [90])
+    await rotateTo(100, 100, -120, 0)
+    assert.equal(geometry((await app.items())[0]!)[4], 270)
+    assert.deepEqual(await labelAngles(), [90])
+  })
+
   it('dragging a side handle resizes, keeping the opposite side put', async () => {
     await app.key('2')
     await app.dropFromPanel('item:coffee-table', 100, 100)

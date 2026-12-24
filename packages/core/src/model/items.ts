@@ -140,3 +140,65 @@ export function transformItem(
     rotation: normalizeRotation(next.rotation),
   }
 }
+
+/** Where an item's label goes: its on-screen angle and the longest it may be before truncating. */
+export interface LabelPlacement {
+  /** Degrees clockwise on screen, in (-90, 90]: never upside down. 0 = horizontal. */
+  angle: number
+  maxLength: number
+}
+
+/**
+ * Lays out a label of `text` size (any unit, the same as `size`) on an item drawn `size` big and
+ * rotated `rotation`. Horizontal if it fits inside the shape (with `pad` around it); otherwise
+ * along the item's longer side, turned to read left-to-right (angle in (-90, 90]). Undefined if
+ * the item is too thin for the text at all.
+ */
+export function labelPlacement(
+  item: { shape: PlacedItem['shape']; rotation: number },
+  size: { width: number; height: number },
+  text: { width: number; height: number },
+  pad = 2,
+): LabelPlacement | undefined {
+  const hw = size.width / 2
+  const hh = size.height / 2
+  // The text box's corners in the item's own (unrotated) frame, for a horizontal label.
+  const rad = (-item.rotation * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const a = text.width / 2 + pad
+  const b = text.height / 2
+  const inside = ([x, y]: [number, number]) => {
+    const lx = x * cos - y * sin
+    const ly = x * sin + y * cos
+    return item.shape === 'oval'
+      ? (lx / hw) ** 2 + (ly / hh) ** 2 <= 1 + 1e-9
+      : Math.abs(lx) <= hw + 1e-9 && Math.abs(ly) <= hh + 1e-9
+  }
+  const corners: [number, number][] = [
+    [-a, -b],
+    [a, -b],
+    [a, b],
+    [-a, b],
+  ]
+  if (corners.every(inside)) return { angle: 0, maxLength: text.width }
+
+  const alongWidth = size.width >= size.height
+  const length = alongWidth ? size.width : size.height
+  const thickness = alongWidth ? size.height : size.width
+  if (thickness < text.height) return undefined
+  // An oval's chord at the text's edge is shorter than its axis.
+  const usable = item.shape === 'oval' ? length * 0.8 : length
+  return {
+    angle: readableAngle(item.rotation + (alongWidth ? 0 : 90)),
+    maxLength: Math.max(0, usable - 2 * pad),
+  }
+}
+
+/** A line's direction turned so text along it reads left-to-right: (-90, 90]. */
+export function readableAngle(deg: number): number {
+  const a = normalizeRotation(deg) // [0, 360)
+  if (a <= 90) return a
+  if (a <= 270) return a - 180
+  return a - 360
+}

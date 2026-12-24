@@ -5,6 +5,8 @@ import {
   duplicateItems,
   itemCollection,
   itemCorners,
+  labelPlacement,
+  readableAngle,
   MIN_ITEM_SIZE,
   normalizeRotation,
   snapRotation,
@@ -102,5 +104,47 @@ describe('edits', () => {
       rotation: 15,
       position: { x: 1, y: 2 },
     })
+  })
+})
+
+describe('labelPlacement', () => {
+  const rect = (rotation: number) => ({ shape: 'rect' as const, rotation })
+  const text = { width: 50, height: 13 }
+
+  it('stays horizontal whenever it fits, however the item is turned', () => {
+    for (const r of [0, 30, 90, 135, 180, 270]) {
+      expect(labelPlacement(rect(r), { width: 192, height: 96 }, text)?.angle).toBe(0)
+    }
+  })
+
+  it('otherwise runs along the longer side, never upside down', () => {
+    const shelf = { width: 144, height: 40 } // too thin for a horizontal label once turned
+    expect(labelPlacement(rect(90), shelf, text)).toEqual({ angle: 90, maxLength: 140 })
+    expect(labelPlacement(rect(270), shelf, text)?.angle).toBe(90)
+    expect(labelPlacement(rect(135), shelf, text)?.angle).toBe(-45)
+    expect(labelPlacement(rect(45), shelf, text)?.angle).toBe(45)
+    // Deeper than wide: along the depth.
+    expect(labelPlacement(rect(0), { width: 40, height: 144 }, text)?.angle).toBe(90)
+  })
+
+  it('truncates when even the long side is short, and gives up when too thin', () => {
+    expect(labelPlacement(rect(0), { width: 30, height: 20 }, text)).toEqual({
+      angle: 0,
+      maxLength: 26,
+    })
+    expect(labelPlacement(rect(0), { width: 100, height: 10 }, text)).toBeUndefined()
+  })
+
+  it('checks ovals against the ellipse, not its box', () => {
+    // The box would fit 50 × 13 at the corners of a 56 × 40 box, the ellipse doesn't.
+    expect(labelPlacement({ shape: 'oval', rotation: 0 }, { width: 56, height: 40 }, text)).toEqual(
+      { angle: 0, maxLength: expect.closeTo(40.8, 5) as number },
+    )
+  })
+
+  it('readableAngle maps any direction into (-90, 90]', () => {
+    expect([0, 90, 91, 180, 269, 270, 271, -90].map(readableAngle)).toEqual([
+      0, 90, -89, 0, 89, 90, -89, 90,
+    ])
   })
 })

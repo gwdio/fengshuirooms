@@ -65,7 +65,9 @@ Doors and windows are segments of the wall itself ([ADR-0013](../decisions/0013-
 - A single selected item gets handles: resize from the sides and corners, rotate with the handle
   above it (15° steps; hold Shift for any angle)
 - Delete / Backspace or drag off the canvas removes; Ctrl/⌘+D duplicates (offset 1′, copy selected)
-- Items show their label, and a heavier line on their front side (sofas, desks, dressers)
+- Items show their label, and a heavier line on their front side (sofas, desks, dressers). The label
+  stays horizontal when it fits inside the item; otherwise it runs along the item's longer side,
+  turned so it never reads upside down (between -90° and 90°), truncated with … if needed
 - Snap to grid, walls, and other furniture edges (not yet)
 - Type-to-input dimensions (not yet)
 - Custom shapes: rectangle and oval with adjustable dimensions (not yet)
