@@ -20,6 +20,11 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null'
 }
 
+/** Hash of a string, e.g. a stored snapshot, to tell whether it changed. */
+export function hashString(str: string): number {
+  return cyrb53(str)
+}
+
 function cyrb53(str: string): number {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57

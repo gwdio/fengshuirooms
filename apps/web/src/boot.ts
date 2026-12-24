@@ -1,11 +1,12 @@
 import {
   clampScale,
   createPlanMeta,
+  History,
   META_ID,
   metaCollection,
   wallCollection,
-  type History,
   type PlanMeta,
+  type SavedHistory,
   type Viewport,
 } from '@space-planner/core'
 import { restoreHistory, takeHistory } from './doc/history.ts'
@@ -20,7 +21,11 @@ import { isElementTool, useEditorStore, type ElementTool } from './state/editorS
 
 // App startup: features plug their data into the shared systems here, then persistence starts.
 // To persist a new feature's data, register its collection (document data, later synced), a
-// local setting (per-browser preference), or session state (per plan, restored on switching back).
+// local setting (per-browser preference), or session state (per plan and browser, restored when the
+// plan is opened again).
+
+/** Undo steps saved per plan between sessions (the in-memory history keeps more). */
+const HISTORY_STEPS_SAVED = 200
 
 registerCollection(metaCollection)
 registerCollection(wallCollection)
@@ -47,32 +52,26 @@ registerLocalSetting<ElementTool>({
     }),
 })
 
-registerLocalSetting<Viewport>({
-  key: 'viewport',
-  parse: (raw) => {
-    if (typeof raw !== 'object' || raw === null) return undefined
-    const { scale, offset } = raw as { scale?: unknown; offset?: { x?: unknown; y?: unknown } }
-    const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-    if (!finite(scale) || !finite(offset?.x) || !finite(offset?.y)) return undefined
-    return { scale: clampScale(scale), offset: { x: offset.x, y: offset.y } }
-  },
-  get: () => useViewport.getState(),
-  set: (vp) => useViewport.setState(vp),
-  subscribe: (onChange) => useViewport.subscribe(onChange),
-})
-
-// Session state: what switching back to a plan restores. A first visit is a plain load: empty
-// history (the load already reset it) and the plan framed.
-registerSessionState<History>({
+// Session state: saved per plan for this browser, restored when the plan is opened again (on
+// startup or switching back). A first visit is a plain load: empty history (the load already reset
+// it) and the plan framed.
+registerSessionState<SavedHistory>({
   key: 'history',
-  leave: takeHistory,
-  enter: (saved) => saved && restoreHistory(saved),
+  leave: () => takeHistory().toJSON(HISTORY_STEPS_SAVED),
+  enter: (saved, { upgrade }) => {
+    const history = saved === undefined ? undefined : History.fromJSON(saved, upgrade)
+    if (history) restoreHistory(history)
+  },
 })
 
 registerSessionState<Viewport>({
   key: 'viewport',
   leave: () => useViewport.getState(),
-  enter: (saved) => (saved ? useViewport.setState(saved) : showPlan()),
+  enter: (saved) => {
+    const view = parseViewport(saved)
+    if (view) useViewport.setState(view)
+    else showPlan()
+  },
 })
 
 initPanTool()
@@ -88,3 +87,11 @@ bindPlans(
     },
   }),
 )
+
+function parseViewport(raw: unknown): Viewport | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const { scale, offset } = raw as { scale?: unknown; offset?: { x?: unknown; y?: unknown } }
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  if (!finite(scale) || !finite(offset?.x) || !finite(offset?.y)) return undefined
+  return { scale: clampScale(scale), offset: { x: offset.x, y: offset.y } }
+}

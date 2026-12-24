@@ -43,9 +43,19 @@ export function screenToWorldDistance(px: number): number {
 }
 
 let canvasSize = { width: 0, height: 0 }
+/** showPlan was called before the canvas had a size (startup); frame once it does. */
+let showPlanPending = false
+// Any view set in the meantime (restored, zoomed) wins over the pending framing.
+useViewport.subscribe(() => {
+  showPlanPending = false
+})
 
 export function setCanvasSize(size: { width: number; height: number }): void {
   canvasSize = size
+  if (showPlanPending && size.width > 0 && size.height > 0) {
+    showPlanPending = false
+    showPlan()
+  }
 }
 
 function center(): Point {
@@ -79,6 +89,11 @@ export function fitToPlan(): void {
 
 /** The view for a plan just opened: framed, or the default view if it's empty. */
 export function showPlan(): void {
+  if (canvasSize.width === 0 || canvasSize.height === 0) {
+    showPlanPending = true
+    return
+  }
+  showPlanPending = false
   const points = endpointsOf(getWalls())
   if (points.length === 0) useViewport.setState(DEFAULT_VIEWPORT)
   else fitTo(points)

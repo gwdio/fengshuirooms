@@ -3,6 +3,8 @@
 //   docs              index: [{ id, name, updatedAt }], most recently saved first
 //   doc:<id>          one snapshot (JSON)
 //   doc-backup:<id>   the last version that loaded with problems, kept before it's overwritten
+//   session:<id>      per-plan session state (undo history, view) for this browser; not part of
+//                     the plan, and ignored once the plan's saved data no longer matches it
 //   activeDocId       the document to open on startup
 //   local:<key>       a per-browser setting (not part of any document)
 
@@ -53,8 +55,23 @@ export class DocStorage {
   remove(id: string): void {
     this.storage.removeItem(`${P}doc:${id}`)
     this.storage.removeItem(`${P}doc-backup:${id}`)
+    this.storage.removeItem(`${P}session:${id}`)
     this.storage.setItem(INDEX, JSON.stringify(this.list().filter((d) => d.id !== id)))
     if (this.activeId() === id) this.storage.removeItem(ACTIVE)
+  }
+
+  readSession(id: string): unknown {
+    try {
+      const raw = this.storage.getItem(`${P}session:${id}`)
+      return raw === null ? undefined : JSON.parse(raw)
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Throws if storage is full. */
+  writeSession(id: string, data: string): void {
+    this.storage.setItem(`${P}session:${id}`, data)
   }
 
   activeId(): string | null {

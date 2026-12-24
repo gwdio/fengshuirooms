@@ -6,16 +6,16 @@ import {
   type DocCollections,
   type Entity,
 } from './doc.ts'
-import { History } from './history.ts'
+import { History, type UpgradeEntity } from './history.ts'
 
 // A tiny harness standing in for the doc store: applies batches and feeds them to History.
 function setup() {
   let docs: DocCollections = {}
-  const history = new History()
+  let h = new History()
   const apply = (batch: ChangeBatch) => {
     const previous = currentValues(docs, batch.changes)
     docs = applyChanges(docs, batch.changes)
-    history.record({ ...batch, previous })
+    h.record({ ...batch, previous })
   }
   const put = (id: string, v: number, label = 'edit') =>
     apply({
@@ -24,13 +24,13 @@ function setup() {
       changes: [{ collection: 't', id, value: { id, v } as Entity }],
     })
   const undo = () => {
-    const r = history.undoBatch(docs)
-    if (r) history.applyReverting(r.reverts, () => apply(r.batch))
+    const r = h.undoBatch(docs)
+    if (r) h.applyReverting(r.reverts, () => apply(r.batch))
     return r
   }
   const redo = () => {
-    const r = history.redoBatch(docs)
-    if (r) history.applyReverting(r.reverts, () => apply(r.batch))
+    const r = h.redoBatch(docs)
+    if (r) h.applyReverting(r.reverts, () => apply(r.batch))
     return r
   }
   const value = (id: string) => (docs.t?.[id] as (Entity & { v: number }) | undefined)?.v
@@ -38,7 +38,32 @@ function setup() {
   const reread = () => {
     docs = JSON.parse(JSON.stringify(docs)) as DocCollections
   }
-  return { history, apply, put, undo, redo, value, reread, docs: () => docs }
+  /** Saves the history as text and restores it, as a reload would. */
+  const reload = (upgrade: UpgradeEntity = (_, v) => v as Entity, maxSteps?: number) => {
+    reread()
+    const saved: unknown = JSON.parse(JSON.stringify(h.toJSON(maxSteps)))
+    const restored = History.fromJSON(saved, upgrade)
+    if (!restored) throw new Error('history did not restore')
+    h = restored
+  }
+  /** Replaces the document's values, as a collection migration would. */
+  const migrate = (f: (e: Entity) => Entity) => {
+    docs = { t: Object.fromEntries(Object.entries(docs.t ?? {}).map(([k, e]) => [k, f(e)])) }
+  }
+  return {
+    get history() {
+      return h
+    },
+    apply,
+    put,
+    undo,
+    redo,
+    value,
+    reread,
+    reload,
+    migrate,
+    docs: () => docs,
+  }
 }
 
 describe('History', () => {
@@ -183,5 +208,71 @@ describe('History', () => {
     h.apply({ origin: 'local', changes: [{ collection: 't', id: 'a', value: null }] })
     h.undo()
     expect(h.docs().t!.a).toBe(before)
+  })
+})
+
+describe('History.toJSON / fromJSON', () => {
+  it('keeps undo and redo working after a save and restore', () => {
+    const h = setup()
+    h.put('a', 1, 'Add a')
+    h.put('a', 2, 'Change a')
+    h.put('b', 1, 'Add b')
+    h.undo()
+    h.reload()
+    expect(h.history.peekUndoLabel()).toBe('Change a')
+    expect(h.history.peekRedoLabel()).toBe('Add b')
+    h.redo()
+    expect(h.value('b')).toBe(1)
+    h.undo()
+    h.undo()
+    expect(h.value('a')).toBe(1)
+    h.reload()
+    h.undo()
+    expect(h.value('a')).toBeUndefined()
+    expect(h.history.canUndo()).toBe(false)
+  })
+
+  it('stores only the last maxSteps undoable steps', () => {
+    const h = setup()
+    for (let v = 1; v <= 5; v++) h.put('a', v)
+    h.reload(undefined, 2)
+    h.undo()
+    h.undo()
+    expect(h.value('a')).toBe(3)
+    expect(h.history.canUndo()).toBe(false)
+  })
+
+  it('upgrades saved entities, so undo matches a migrated document', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.put('a', 2)
+    const addW = (e: Entity) => ({ ...e, w: 0 })
+    h.migrate(addW)
+    h.reload((_, v) => addW(v as Entity))
+    h.undo()
+    expect(h.docs().t!.a).toEqual({ id: 'a', v: 1, w: 0 })
+  })
+
+  it('refuses malformed data or entities that cannot be upgraded', () => {
+    const h = setup()
+    h.put('a', 1)
+    const saved: unknown = JSON.parse(JSON.stringify(h.history.toJSON()))
+    expect(History.fromJSON(saved, () => undefined)).toBeUndefined()
+    expect(History.fromJSON({ v: 2 }, (_, v) => v as Entity)).toBeUndefined()
+    expect(History.fromJSON(null, (_, v) => v as Entity)).toBeUndefined()
+    const broken = { ...(saved as object), undoable: [99] }
+    expect(History.fromJSON(broken, (_, v) => v as Entity)).toBeUndefined()
+  })
+
+  it('leaves out non-undoable and remote entries', () => {
+    const h = setup()
+    h.put('a', 1)
+    h.apply({ origin: 'remote', changes: [{ collection: 't', id: 'r', value: { id: 'r' } }] })
+    h.apply({
+      origin: 'local',
+      undoable: false,
+      changes: [{ collection: 't', id: 'n', value: { id: 'n' } }],
+    })
+    expect(h.history.toJSON().entries.map((e) => e.seq)).toEqual([1])
   })
 })

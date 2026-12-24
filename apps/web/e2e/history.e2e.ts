@@ -62,12 +62,65 @@ describe('undo / redo', () => {
     assert.deepEqual(await app.walls(), [])
   })
 
-  it('undone state is saved; history itself starts fresh after a reload', async () => {
+  it('undo and redo carry on after a reload', async () => {
     await app.drawChain([24, 24], [96, 24], [96, 96])
     await undo()
     await app.reload()
     assert.deepEqual(await app.walls(), ['24,24,96,24'])
+    await redo()
+    assert.deepEqual(await app.walls(), ['24,24,96,24', '96,24,96,96'])
+    await undo()
+    await undo()
+    assert.deepEqual(await app.walls(), [])
+  })
+
+  it('history saved with a plan is dropped if the plan changed elsewhere since', async () => {
+    await app.drawChain([24, 24], [96, 24])
+    await app.reload() // saves the plan and its session state
+    const id = (await app.storage('activeDocId'))!
+    const snap = JSON.parse((await app.storage(`doc:${id}`))!)
+    // As if another tab renamed it (this plan has no stored meta yet; a missing one reads as defaults).
+    snap.collections.meta.entities = [
+      { id: 'plan', name: 'Renamed elsewhere', units: 'imperial', createdAt: 1 },
+    ]
+    await app.setStorage(`doc:${id}`, JSON.stringify(snap))
+    await app.page.evaluate(() => {
+      // Don't let this page save over the edit on its way out.
+      for (const type of ['pagehide', 'visibilitychange']) {
+        window.addEventListener(type, (e) => e.stopImmediatePropagation(), { capture: true })
+      }
+    })
+    await app.reload()
+    assert.equal(await app.page.$eval('button[title="Nothing to undo"]', () => true), true)
+    await undo()
+    assert.deepEqual(await app.walls(), ['24,24,96,24']) // untouched by the edit, still not undone
+  })
+
+  // Tabs don't merge yet (known limitation): a tab that saves writes its whole copy of the plan.
+  it('a second tab: an idle tab leaves its save alone, and on reload gets its plan and history', async () => {
+    await app.drawChain([24, 24], [96, 24])
+    await app.reload() // tab A: plan and session saved
+
+    const tabB = await app.page.browser().newPage()
+    await tabB.setViewport({ width: 1400, height: 900 })
+    await tabB.goto(app.page.url(), { waitUntil: 'load' })
+    await tabB.waitForFunction(() => window.Konva?.stages[0]?.width() > 0)
+    await tabB.click('[data-palette="wall"]')
+    for (const [x, y] of [
+      [24, 96],
+      [96, 96],
+    ] as const) {
+      await tabB.mouse.click(...app.canvasPx(x * 4, y * 4))
+    }
+    await tabB.keyboard.press('Enter')
+    await tabB.close({ runBeforeUnload: true }) // saves on the way out
+
+    await app.reload() // tab A made no edits, so it doesn't save over tab B
+    assert.deepEqual(await app.walls(), ['24,24,96,24', '24,96,96,96'])
+    // The history that matches the stored plan is tab B's (which started from tab A's).
     await undo()
     assert.deepEqual(await app.walls(), ['24,24,96,24'])
+    await undo()
+    assert.deepEqual(await app.walls(), [])
   })
 })

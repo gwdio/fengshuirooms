@@ -52,7 +52,8 @@ See [ADR-0011](../decisions/0011-plan-as-entity-document.md) and [data-model.md]
 - **React** to changes with `onChanges(batch => …)`. Check `batch.origin`: e.g. persistence skips
   `load`, and drags cancel on non-`local` changes to what they hold.
 - **Plug in a new feature's data** by registering its `CollectionSpec` in `boot.ts`. Persistence (and
-  later sync) picks it up with no further code. Per-browser preferences use `registerLocalSetting`.
+  later sync) picks it up with no further code. Per-browser preferences use `registerLocalSetting`;
+  per-plan, per-browser state (history, view) uses `registerSessionState`.
 
 ## Undo / redo
 
@@ -62,19 +63,24 @@ later sync need no special cases. Shortcuts: Mod+Z, Mod+Shift+Z, Mod+Y; Undo/Red
 show the label of what they'll do. Give every commit a `label` (`commitCollection(name, next, { label })`).
 One action is one batch: drags commit once on drop.
 
-History starts empty whenever a plan loads. It's never part of the plan; switching plans keeps
-it as session state (below). Undo compares entities by content hash (`entityHash` in core), so a
-kept history still works after its plan is re-read from storage.
+History starts empty whenever a plan loads. It's never part of the plan; it's saved per plan and
+browser as session state (below) and handed back when the plan is opened again, including after a
+reload. Undo compares entities by content hash (`entityHash` in core), so a saved history still
+works after its plan is re-read from storage; `History.toJSON`/`fromJSON` save it and upgrade its
+entities to the current collection versions.
 
 ## Plan list and switching
 
-Switching plans is a fixed sequence in `persistence/engine.ts`: save the current plan, every
-registered **session state** (`persistence/sessionState.ts`) `leave`s it and hands back what to
-keep, the next plan loads exactly as on startup, then every session state `enter`s it with what it
-kept, or `undefined` on a first visit. So arriving somewhere new is a plain load, and coming back
-is a plain load plus recovered state. Registered in `boot.ts`: undo history (first visit: empty)
-and viewport (first visit: frame the plan). Kept in memory per plan for now; making it durable is
-roadmap "session persistence 2". A per-browser preference is a `LocalSetting` instead.
+Opening a plan is one fixed sequence in `persistence/engine.ts`, on startup and when switching:
+save the current plan, then its **session state**: every state registered in
+`persistence/sessionState.ts` `leave`s it, and what they hand back is saved for this browser. Then
+the next plan loads, and every session state `enter`s it with what it saved last time, or
+`undefined` on a first visit (or if the plan's data changed since; see data-model.md). So arriving
+somewhere new is a plain load, and coming back is a plain load plus recovered state. The open
+plan's session state is also saved when the page is hidden or closed. Registered in `boot.ts`: undo
+history (first visit: empty) and viewport (first visit: frame the plan). A plan that has never been
+saved (nothing edited yet) has no session state. A per-browser preference that isn't tied to a plan
+is a `LocalSetting` instead.
 
 The engine also creates and deletes plans and mirrors the stored index in
 `persistence/planIndex.ts`; the UI calls `persistence/plans.ts`. `panels/PlanName.tsx` is the
@@ -104,7 +110,7 @@ calls the entry's `drop`, and the canvas shows the entry's `ghost` meanwhile. Ne
 ## Persistence
 
 `persistence/engine.ts`. On start it restores local settings and the last document (via core's
-forgiving snapshot reader), then saves after every non-`load` batch: debounced, and flushed on
+forgiving snapshot reader) and enters its session state, then saves after every non-`load` batch: debounced, and flushed on
 `pagehide`/hidden. Problems go to the notice bar: a damaged entity is dropped (the original save is
 backed up first), an unreadable document is left untouched while a fresh one starts, and a failed save
 (e.g. storage full) shows a notice until saving works again.
@@ -140,7 +146,8 @@ through `toScreen`/`toWorld`/`pxPerInch`/`screenToWorldDistance`**. Nothing hard
   toward the pointer. Middle-drag or Space+left-drag pan, and those presses are stopped in the
   capture phase so tools and Konva never see them.
 - The grid draws only the visible area and coarsens (×5, ×2, …) when lines would be under 10px apart.
-- The view is a local setting (`viewport`), saved per browser rather than per plan.
+- The view is per-plan session state, saved per browser. A plan opened for the first time is framed
+  (`showPlan`, which waits for the canvas to have a size on startup).
 
 ## Canvas event handlers
 

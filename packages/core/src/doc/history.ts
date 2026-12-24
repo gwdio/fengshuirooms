@@ -1,4 +1,5 @@
-import type { AppliedBatch, ChangeBatch, DocCollections, EntityChange } from './doc.ts'
+import { isObject } from './collection.ts'
+import type { AppliedBatch, ChangeBatch, DocCollections, Entity, EntityChange } from './doc.ts'
 import { currentValues, invertChanges } from './doc.ts'
 import { entityHash } from './hash.ts'
 
@@ -31,6 +32,33 @@ export interface HistoryEntry {
 }
 
 const MAX_ENTRIES = 1000
+
+/** A saved history (History.toJSON): only what undo and redo need. JSON-safe. */
+export interface SavedHistory {
+  v: 1
+  nextSeq: number
+  /** Entries still reachable from undo or redo, oldest first. */
+  entries: SavedEntry[]
+  /** Seqs, most recent last. */
+  undoable: number[]
+  redoable: number[]
+}
+
+interface SavedEntry {
+  seq: number
+  origin: 'local' | 'undo' | 'redo'
+  label?: string
+  changes: { collection: string; id: string; value: unknown }[]
+  previous: unknown[]
+  reverts?: number
+  at: number
+}
+
+/**
+ * Brings an entity saved with a history up to the current collection version and validates it.
+ * Returns undefined if it can't; the whole history is then dropped rather than half-restored.
+ */
+export type UpgradeEntity = (collection: string, value: unknown) => Entity | undefined
 
 export class History {
   private entries: HistoryEntry[] = []
@@ -124,6 +152,61 @@ export class History {
     this.redoable = []
   }
 
+  /**
+   * The history to save between sessions: the last `maxSteps` undoable steps and everything
+   * redoable. Remote entries and older steps are left out; hashes are recomputed on restore.
+   */
+  toJSON(maxSteps = 200): SavedHistory {
+    const undoable = this.undoable.slice(-maxSteps)
+    const keep = new Set([...undoable, ...this.redoable])
+    const entries = this.entries
+      .filter((e) => keep.has(e))
+      .map((e): SavedEntry => ({
+        seq: e.seq,
+        origin: e.origin as SavedEntry['origin'],
+        ...(e.label !== undefined && { label: e.label }),
+        changes: e.changes.map((c) => ({ collection: c.collection, id: c.id, value: c.value })),
+        previous: [...e.previous],
+        ...(e.reverts !== undefined && { reverts: e.reverts }),
+        at: e.at,
+      }))
+    return {
+      v: 1,
+      nextSeq: this.nextSeq,
+      entries,
+      undoable: undoable.map((e) => e.seq),
+      redoable: this.redoable.map((e) => e.seq),
+    }
+  }
+
+  /**
+   * Restores a saved history, upgrading every saved entity to the current collection versions.
+   * Returns undefined if the data is malformed or any entity can't be upgraded.
+   */
+  static fromJSON(data: unknown, upgrade: UpgradeEntity): History | undefined {
+    if (!isObject(data) || data.v !== 1 || typeof data.nextSeq !== 'number') return undefined
+    if (!Array.isArray(data.entries) || !isSeqList(data.undoable) || !isSeqList(data.redoable)) {
+      return undefined
+    }
+    const bySeq = new Map<number, HistoryEntry>()
+    for (const raw of data.entries) {
+      const entry = restoreEntry(raw, upgrade)
+      if (!entry || bySeq.has(entry.seq)) return undefined
+      bySeq.set(entry.seq, entry)
+    }
+    const pick = (seqs: number[]) => seqs.map((s) => bySeq.get(s))
+    const undoable = pick(data.undoable)
+    const redoable = pick(data.redoable)
+    if (undoable.includes(undefined) || redoable.includes(undefined)) return undefined
+
+    const history = new History()
+    history.entries = [...bySeq.values()].sort((a, b) => a.seq - b.seq)
+    history.undoable = undoable as HistoryEntry[]
+    history.redoable = redoable as HistoryEntry[]
+    history.nextSeq = Math.max(data.nextSeq, (history.entries.at(-1)?.seq ?? 0) + 1)
+    return history
+  }
+
   private revertFrom(
     stack: HistoryEntry[],
     origin: 'undo' | 'redo',
@@ -152,4 +235,53 @@ function stripUndo(label: string | undefined): string {
 
 function stripUndoOrUndefined(label: string | undefined): string | undefined {
   return label === undefined ? undefined : stripUndo(label)
+}
+
+function isSeqList(v: unknown): v is number[] {
+  return Array.isArray(v) && v.every((s) => Number.isInteger(s))
+}
+
+function restoreEntry(raw: unknown, upgrade: UpgradeEntity): HistoryEntry | undefined {
+  if (!isObject(raw) || !Number.isInteger(raw.seq) || typeof raw.at !== 'number') return undefined
+  if (raw.origin !== 'local' && raw.origin !== 'undo' && raw.origin !== 'redo') return undefined
+  if (raw.label !== undefined && typeof raw.label !== 'string') return undefined
+  if (raw.reverts !== undefined && !Number.isInteger(raw.reverts)) return undefined
+  if (!Array.isArray(raw.changes) || !Array.isArray(raw.previous)) return undefined
+  if (raw.changes.length !== raw.previous.length) return undefined
+
+  const changes: EntityChange[] = []
+  const previous: (Entity | null)[] = []
+  for (let i = 0; i < raw.changes.length; i++) {
+    const c: unknown = raw.changes[i]
+    if (!isObject(c) || typeof c.collection !== 'string' || typeof c.id !== 'string') {
+      return undefined
+    }
+    const value = restoreValue(c.collection, c.value, c.id, upgrade)
+    const prev = restoreValue(c.collection, raw.previous[i], c.id, upgrade)
+    if (value === undefined || prev === undefined) return undefined
+    changes.push({ collection: c.collection, id: c.id, value })
+    previous.push(prev)
+  }
+  return {
+    seq: raw.seq as number,
+    origin: raw.origin,
+    ...(raw.label !== undefined && { label: raw.label as string }),
+    changes,
+    previous,
+    hashes: changes.map((c) => entityHash(c.value)),
+    ...(raw.reverts !== undefined && { reverts: raw.reverts as number }),
+    at: raw.at,
+  }
+}
+
+/** null stays null (no entity); anything else must upgrade to a valid entity with the same id. */
+function restoreValue(
+  collection: string,
+  value: unknown,
+  id: string,
+  upgrade: UpgradeEntity,
+): Entity | null | undefined {
+  if (value === null) return null
+  const entity = upgrade(collection, value)
+  return entity && entity.id === id ? entity : undefined
 }

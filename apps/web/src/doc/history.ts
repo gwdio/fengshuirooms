@@ -5,9 +5,9 @@ import { applyBatch, onChanges, useDoc } from './docStore.ts'
 // Undo/redo for the open document: core's append-only History fed by the change stream. Undo and
 // redo apply new batches (origin 'undo'/'redo'), so they're saved, and later synced, like edits.
 //
-// History lives in memory and starts empty whenever a plan loads. Switching plans keeps each
-// plan's history as session state (see boot.ts and persistence/sessionState.ts), so coming back to
-// a plan brings its undo history back. It's never part of the plan itself.
+// History starts empty whenever a plan loads. It's never part of the plan: it's per-plan session
+// state (registered in boot.ts), saved for this browser and handed back when the plan is opened
+// again, on startup or switching back.
 
 let history = new History()
 

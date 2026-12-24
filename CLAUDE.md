@@ -34,10 +34,10 @@ Prefer the simplest thing that works, and don't add tooling, abstractions, or co
 - All stored lengths are inches ([ADR-0008](docs/decisions/0008-canonical-unit-inches.md)). Never
   store display units.
 - Document data lives in entity collections ([ADR-0011](docs/decisions/0011-plan-as-entity-document.md)).
-  A feature that stores data registers a `CollectionSpec` (or a `LocalSetting` for per-browser prefs)
-  in `apps/web/src/boot.ts`, writes through `commitCollection` (one user action = one commit, with a
-  `label` for undo/history), and reacts to `onChanges`. Never
-  call persistence directly. Changing an entity's stored shape means bumping its collection
+  A feature that stores data registers a `CollectionSpec` (or a `LocalSetting` for per-browser
+  prefs, or a `SessionState` for per-plan state that isn't part of the plan) in
+  `apps/web/src/boot.ts`, writes through `commitCollection` (one user action = one commit, with a
+  `label` for undo/history), and reacts to `onChanges`. Never call persistence directly. Changing an entity's stored shape means bumping its collection
   `version` and adding a migration.
 - Assume any entity can change or vanish at any time (later: other people). Code holding ids across
   renders must listen to `onChanges` or treat a missing id as a no-op.

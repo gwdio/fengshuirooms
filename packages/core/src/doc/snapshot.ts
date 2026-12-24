@@ -99,6 +99,24 @@ export function readSnapshot(input: unknown, specs: readonly CollectionSpec[]): 
   return { collections, preserved, problems }
 }
 
+/**
+ * Brings one stored entity from `version` up to the spec's current version and validates it.
+ * 'no-migration' if a migration step is missing; undefined if the result isn't valid.
+ */
+export function upgradeEntity(
+  spec: CollectionSpec,
+  version: number,
+  raw: unknown,
+): Entity | undefined | 'no-migration' {
+  let current = raw
+  for (let v = version; v < spec.version; v++) {
+    const step = spec.migrations?.[v]
+    if (!step) return 'no-migration'
+    current = step(current)
+  }
+  return spec.parse(current)
+}
+
 function loadCollection(
   spec: CollectionSpec,
   stored: StoredCollection,
@@ -106,13 +124,8 @@ function loadCollection(
   const entities: Record<string, Entity> = {}
   let dropped = 0
   for (const rawEntity of stored.entities) {
-    let current = rawEntity
-    for (let v = stored.version; v < spec.version; v++) {
-      const step = spec.migrations?.[v]
-      if (!step) return undefined
-      current = step(current)
-    }
-    const entity = spec.parse(current)
+    const entity = upgradeEntity(spec, stored.version, rawEntity)
+    if (entity === 'no-migration') return undefined
     if (!entity || entity.id in entities) dropped++
     else entities[entity.id] = entity
   }
