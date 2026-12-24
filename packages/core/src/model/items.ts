@@ -67,9 +67,12 @@ export const itemCollection: CollectionSpec<PlacedItem> = {
   },
 }
 
-/** Degrees into [0, 360). */
+/**
+ * Degrees into [0, 360), rounded to a millionth of a degree: drops float noise from the canvas
+ * (a snapped 90° can arrive as 89.99999…), so snapped angles are stored exactly.
+ */
 export function normalizeRotation(deg: number): number {
-  const r = deg % 360
+  const r = (Math.round(deg * 1e6) / 1e6) % 360
   return r < 0 ? r + 360 : r === 0 ? 0 : r // no -0
 }
 
@@ -143,7 +146,7 @@ export function transformItem(
 
 /** Where an item's label goes: its on-screen angle and the longest it may be before truncating. */
 export interface LabelPlacement {
-  /** Degrees clockwise on screen, in (-90, 90]: never upside down. 0 = horizontal. */
+  /** Degrees clockwise on screen, in [-90, 90): never upside down. 0 = horizontal. */
   angle: number
   maxLength: number
 }
@@ -151,7 +154,8 @@ export interface LabelPlacement {
 /**
  * Lays out a label of `text` size (any unit, the same as `size`) on an item drawn `size` big and
  * rotated `rotation`. Horizontal if it fits inside the shape (with `pad` around it); otherwise
- * along the item's longer side, turned to read left-to-right (angle in (-90, 90]). Undefined if
+ * along the item's longer side, turned to read left-to-right (angle in [-90, 90)).
+ * Vertical labels read bottom to top, so every label sits in the same arc. Undefined if
  * the item is too thin for the text at all.
  */
 export function labelPlacement(
@@ -195,10 +199,10 @@ export function labelPlacement(
   }
 }
 
-/** A line's direction turned so text along it reads left-to-right: (-90, 90]. */
+/** A line's direction turned so text along it reads left-to-right: [-90, 90), vertical = -90. */
 export function readableAngle(deg: number): number {
   const a = normalizeRotation(deg) // [0, 360)
-  if (a <= 90) return a
-  if (a <= 270) return a - 180
+  if (a < 90) return a
+  if (a < 270) return a - 180
   return a - 360
 }

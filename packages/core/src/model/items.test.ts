@@ -55,6 +55,8 @@ describe('rotation', () => {
     expect(normalizeRotation(360)).toBe(0)
     expect(normalizeRotation(-15)).toBe(345)
     expect(Object.is(normalizeRotation(-360), 0)).toBe(true)
+    expect(normalizeRotation(89.99999999)).toBe(90)
+    expect(normalizeRotation(359.9999999)).toBe(0)
   })
 
   it('snaps to 15° steps', () => {
@@ -119,12 +121,12 @@ describe('labelPlacement', () => {
 
   it('otherwise runs along the longer side, never upside down', () => {
     const shelf = { width: 144, height: 40 } // too thin for a horizontal label once turned
-    expect(labelPlacement(rect(90), shelf, text)).toEqual({ angle: 90, maxLength: 140 })
-    expect(labelPlacement(rect(270), shelf, text)?.angle).toBe(90)
+    expect(labelPlacement(rect(90), shelf, text)).toEqual({ angle: -90, maxLength: 140 })
+    expect(labelPlacement(rect(270), shelf, text)?.angle).toBe(-90)
     expect(labelPlacement(rect(135), shelf, text)?.angle).toBe(-45)
     expect(labelPlacement(rect(45), shelf, text)?.angle).toBe(45)
     // Deeper than wide: along the depth.
-    expect(labelPlacement(rect(0), { width: 40, height: 144 }, text)?.angle).toBe(90)
+    expect(labelPlacement(rect(0), { width: 40, height: 144 }, text)?.angle).toBe(-90)
   })
 
   it('truncates when even the long side is short, and gives up when too thin', () => {
@@ -142,9 +144,9 @@ describe('labelPlacement', () => {
     )
   })
 
-  it('readableAngle maps any direction into (-90, 90]', () => {
+  it('readableAngle maps any direction into [-90, 90), vertical reading bottom to top', () => {
     expect([0, 90, 91, 180, 269, 270, 271, -90].map(readableAngle)).toEqual([
-      0, 90, -89, 0, 89, 90, -89, 90,
+      0, -90, -89, 0, 89, -90, -89, -90,
     ])
   })
 })

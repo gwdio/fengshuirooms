@@ -161,15 +161,15 @@ describe('modes and furniture', () => {
     await app.key('Delete')
 
     // A bookshelf on end is too narrow for horizontal text: the label runs along it, reading
-    // down (90°) whether the shelf is turned 90° or 270°.
+    // bottom to top (-90°) whether the shelf is turned 90° or 270°.
     await app.dropFromPanel('item:bookshelf', 100, 100)
     assert.deepEqual(await labelAngles(), [0])
     await rotateTo(100, 100, 120, 0)
     assert.equal(geometry((await app.items())[0]!)[4], 90)
-    assert.deepEqual(await labelAngles(), [90])
+    assert.deepEqual(await labelAngles(), [-90])
     await rotateTo(100, 100, -120, 0)
     assert.equal(geometry((await app.items())[0]!)[4], 270)
-    assert.deepEqual(await labelAngles(), [90])
+    assert.deepEqual(await labelAngles(), [-90])
   })
 
   it('dragging a side handle resizes, keeping the opposite side put', async () => {
