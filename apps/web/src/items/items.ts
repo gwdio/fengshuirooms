@@ -1,7 +1,10 @@
 import {
   duplicateItems as duplicateItemsIn,
   itemCollection,
+  ITEM_SHAPE_NAMES,
+  MIN_ITEM_SIZE,
   normalizeRotation,
+  type ItemShape,
   translateItems as translateItemsIn,
   type PlacedItem,
   type Point,
@@ -22,9 +25,16 @@ function commitItems(next: readonly PlacedItem[], label: string) {
   commitCollection(itemCollection.name, next, { label })
 }
 
-/** What an undo step calls these items: the item's label, or a count. */
+/** What an item is called when it has no label (its shape). */
+export function shapeName(shape: ItemShape): string {
+  return ITEM_SHAPE_NAMES[shape]
+}
+
+/** What an undo step calls these items: the item's label (else its shape), or a count. */
 function describe(items: readonly PlacedItem[]): string {
-  return items.length === 1 ? (items[0]!.label ?? 'item') : `${items.length} items`
+  if (items.length !== 1) return `${items.length} items`
+  const item = items[0]!
+  return item.label ?? shapeName(item.shape).toLowerCase()
 }
 
 export function addItem(item: PlacedItem): string {
@@ -51,16 +61,41 @@ export function translateItems(ids: readonly string[], delta: Point): void {
   )
 }
 
-/** Turns one item about its centre. */
-export function rotateItem(id: string, rotation: number): void {
+/** The fields the properties panel and the rotate handle change. */
+export type ItemEdit = Partial<
+  Pick<PlacedItem, 'width' | 'height' | 'rotation' | 'label' | 'color'>
+>
+
+/**
+ * Changes one item's fields as one undo step named `verb` ("Resize", …). Sizes are kept at least
+ * MIN_ITEM_SIZE, rotation is normalized, and an empty label or an undefined label/color removes it.
+ * No-op if nothing changes or the item is gone.
+ */
+export function editItem(id: string, edit: ItemEdit, verb: string): void {
   const items = getItems()
   const item = items.find((it) => it.id === id)
-  const next = normalizeRotation(rotation)
-  if (!item || next === item.rotation) return
+  if (!item) return
+  const next: PlacedItem = { ...item, ...edit }
+  if (edit.width !== undefined) next.width = Math.max(MIN_ITEM_SIZE, edit.width)
+  if (edit.height !== undefined) next.height = Math.max(MIN_ITEM_SIZE, edit.height)
+  if (edit.rotation !== undefined) next.rotation = normalizeRotation(edit.rotation)
+  if ('label' in edit) {
+    const label = edit.label?.trim()
+    if (label) next.label = label
+    else delete next.label
+  }
+  if ('color' in edit && edit.color === undefined) delete next.color
+  const keys = new Set([...Object.keys(item), ...Object.keys(next)]) as Set<keyof PlacedItem>
+  if ([...keys].every((k) => item[k] === next[k])) return
   commitItems(
-    items.map((it) => (it.id === id ? { ...it, rotation: next } : it)),
-    `Rotate ${describe([item])}`,
+    items.map((it) => (it.id === id ? next : it)),
+    `${verb} ${describe([item])}`,
   )
+}
+
+/** Turns one item about its centre. */
+export function rotateItem(id: string, rotation: number): void {
+  editItem(id, { rotation }, 'Rotate')
 }
 
 /** Returns the copies' ids. */

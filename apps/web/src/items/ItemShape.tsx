@@ -43,7 +43,8 @@ const measurer = new Konva.Text({ fontSize: FONT_SIZE })
 function Label({ item, text, w, h }: { item: PlacedItem; text: string; w: number; h: number }) {
   const size = measurer.measureSize(text)
   const place = labelPlacement(item, { width: w, height: h }, size)
-  if (!place || place.maxLength < FONT_SIZE * 2) return null
+  // Hide a label only when it would be cut down to a stub; a short one that fits always shows.
+  if (!place || (place.maxLength < size.width && place.maxLength < FONT_SIZE * 2)) return null
   const width = Math.min(size.width, place.maxLength)
   return (
     <Text

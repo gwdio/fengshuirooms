@@ -2,6 +2,7 @@ import { itemCollection, itemsBounds, type PlacedItem } from '@space-planner/cor
 import { getCollection } from '../doc/docStore.ts'
 import type { EditorFeature } from '../editor/features.ts'
 import { deleteItems, duplicateItems, getItems } from './items.ts'
+import { ItemProperties } from './ItemProperties.tsx'
 import { ItemsLayer } from './ItemsLayer.tsx'
 import { ITEM_PALETTE } from './palette.tsx'
 import { usePlaceItem } from './usePlaceItem.tsx'
@@ -18,4 +19,5 @@ export const itemsFeature: EditorFeature = {
   deleteIds: deleteItems,
   duplicateIds: duplicateItems,
   bounds: () => itemsBounds(getItems()),
+  Properties: ItemProperties,
 }

@@ -41,10 +41,10 @@ Suggested order — each item is roughly one PR:
 - [x] Feature registration points, driven by furniture as the second feature: palette entries and drop, canvas layers and tools, delete-selected, properties section, plan bounds for Fit; the editor core stops importing `walls/` ([frontend.md § Editor features](../architecture/frontend.md#editor-features)). Snap targets come with furniture snapping; selection remap stays a direct call (a feature may use the selection store)
 - [x] Room / Furniture modes: header switch (1 / 2), per-plan session state (first visit: furniture if the plan has walls); room mode edits walls with furniture faded and locked, furniture mode locks the walls; the panel, P and ↑/↓ follow the mode
 - [x] Drag from catalog panel onto canvas → `PlacedItem` (or click an entry, then click to place one); for now a hardcoded list of fixed-size pieces: twin/full/queen/king beds, tables, chairs, rugs
-- [ ] Custom rect / oval items
+- [x] Custom rect / oval items (Custom group in the panel; sized by typing in Properties)
 - [x] Select, move, rotate (15° snap; free with Shift) via `Konva.Transformer`
-- [ ] Resizable furniture (handles and/or typed size): deferred, catalog pieces are fixed-size for now
-- [ ] Properties panel: width, depth, rotation, label, color — typed input respects unit setting
+- [ ] Resizable furniture (handles and/or typed size): deferred, catalog pieces are fixed-size for now (custom shapes already take a typed size)
+- [x] Properties panel: width, depth, rotation, label, color — typed input respects unit setting (single item; width/depth editable on custom shapes, read-only on fixed-size catalog pieces)
 - [ ] Snap to grid and to walls
 - [x] Delete (key or drag off the canvas), duplicate (Ctrl/⌘+D)
 

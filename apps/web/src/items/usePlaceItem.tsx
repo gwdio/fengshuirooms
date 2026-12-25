@@ -8,9 +8,9 @@ import { useKeyBindings } from '../input/useKeyboard.ts'
 import { useSelection } from '../state/selectionStore.ts'
 import { addItem } from './items.ts'
 import { ItemGhost } from './PaletteVisuals.tsx'
-import { catalogEntryFor, catalogItemAt } from './palette.tsx'
+import { templateFor, templateItemAt } from './palette.tsx'
 
-// Click-to-place for a catalog item (`item:<id>` tools): a preview follows the pointer, a click
+// Click-to-place for a furniture piece or custom shape (`item:` tools): a preview follows the pointer, a click
 // places one there, selects it, and returns to Select. Esc leaves without placing. Hover state is
 // in a store so the Konva handlers read it synchronously.
 
@@ -26,22 +26,22 @@ const handlers = {
 }
 
 export function usePlaceItem(tool: string, done: () => void) {
-  const entry = catalogEntryFor(tool)
+  const template = templateFor(tool)
   const screen = useHover((s) => s.screen)
   useViewport()
 
   useKeyBindings(
     [{ keys: ['Escape'], description: 'Stop placing', priority: PRIORITY.tool, run: done }],
-    entry !== undefined,
+    template !== undefined,
   )
 
-  if (!entry) return undefined
+  if (!template) return undefined
 
   function onClick(e: Konva.KonvaEventObject<MouseEvent>) {
     const pos = e.target.getStage()?.getPointerPosition()
-    const current = catalogEntryFor(tool)
+    const current = templateFor(tool)
     if (e.evt.button !== 0 || !pos || !current) return
-    const id = addItem(catalogItemAt(current, pos))
+    const id = addItem(templateItemAt(current, pos))
     done()
     useSelection.getState().select([id])
   }
@@ -51,7 +51,7 @@ export function usePlaceItem(tool: string, done: () => void) {
     onClick,
     preview: screen && (
       <Layer listening={false}>
-        <ItemGhost item={catalogItemAt(entry, screen)} />
+        <ItemGhost item={templateItemAt(template, screen)} />
       </Layer>
     ),
   }
