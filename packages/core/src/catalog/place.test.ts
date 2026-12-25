@@ -29,10 +29,10 @@ describe('itemFromCatalog', () => {
 })
 
 describe('customItem', () => {
-  it.each(['rect', 'oval'] as const)('makes a valid unlabelled %s', (shape) => {
+  it.each(['rect', 'oval'] as const)('makes a valid %s labelled with its shape', (shape) => {
     const item = customItem(shape, { x: 5, y: 6 })
     expect(item.catalogId).toBeUndefined()
-    expect(item.label).toBeUndefined()
+    expect(item.label).toBe(shape === 'rect' ? 'Rectangle' : 'Oval')
     expect(item).toMatchObject({ shape, position: { x: 5, y: 6 }, rotation: 0, layer: 'furniture' })
     expect(itemCollection.parse(item)).toEqual(item)
   })

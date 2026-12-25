@@ -74,7 +74,7 @@ Doors and windows are segments of the wall itself ([ADR-0013](../decisions/0013-
   (below, Phase 2)
 - Snap to grid, walls, and other furniture edges (not yet)
 - Custom shapes: Rectangle (3′ × 2′) and Oval (2′ 6″ round) under Custom at the end of the
-  panel, placed like catalog pieces, unlabelled; their size is typed in the properties panel
+  panel, placed like catalog pieces and labelled with their shape (rename or clear in Properties); their size is typed in the properties panel
 - Properties panel (one item selected): name and size; Label (empty removes it), Width and Depth
   (custom shapes only; catalog pieces show their fixed size), Rotation in degrees, and a fill
   color from a few swatches. Fields save on Enter or leaving the field, one undo step each;

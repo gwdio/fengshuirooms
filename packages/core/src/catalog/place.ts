@@ -27,7 +27,10 @@ export const CUSTOM_ITEM_SIZE: Record<ItemShape, { width: number; height: number
   oval: { width: 30, height: 30 },
 }
 
-/** A new custom (non-catalog) rectangle or oval, centred at `position`, unlabelled. */
+/** What a custom shape is called, and the label it starts with. */
+export const ITEM_SHAPE_NAMES: Record<ItemShape, string> = { rect: 'Rectangle', oval: 'Oval' }
+
+/** A new custom (non-catalog) rectangle or oval, centred at `position`, labelled with its shape. */
 export function customItem(shape: ItemShape, position: Point): PlacedItem {
   return {
     id: newId(),
@@ -37,6 +40,7 @@ export function customItem(shape: ItemShape, position: Point): PlacedItem {
     rotation: 0,
     layer: 'furniture',
     tall: false,
+    label: ITEM_SHAPE_NAMES[shape],
   }
 }
 

@@ -1,6 +1,7 @@
 import {
   duplicateItems as duplicateItemsIn,
   itemCollection,
+  ITEM_SHAPE_NAMES,
   MIN_ITEM_SIZE,
   normalizeRotation,
   type ItemShape,
@@ -24,11 +25,9 @@ function commitItems(next: readonly PlacedItem[], label: string) {
   commitCollection(itemCollection.name, next, { label })
 }
 
-const SHAPE_NAMES: Record<ItemShape, string> = { rect: 'Rectangle', oval: 'Oval' }
-
-/** What an unlabelled item (a custom shape) is called. */
+/** What an item is called when it has no label (its shape). */
 export function shapeName(shape: ItemShape): string {
-  return SHAPE_NAMES[shape]
+  return ITEM_SHAPE_NAMES[shape]
 }
 
 /** What an undo step calls these items: the item's label (else its shape), or a count. */

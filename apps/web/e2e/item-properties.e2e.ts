@@ -31,12 +31,19 @@ describe('item properties and custom shapes', () => {
       return body.getChildren()[0]!.fill!()
     })
 
-  it('custom rectangles and ovals are placed unlabelled at a starting size', async () => {
+  it('custom rectangles and ovals are placed at a starting size, labelled with their shape', async () => {
     await app.key('2')
     await app.dropFromPanel('item:custom-rect', 100, 100)
     await app.tool('item:custom-oval')
     await app.click(200, 100)
-    assert.deepEqual(await app.items(), ['item:100,100,36,24,0', 'item:200,100,30,30,0'])
+    assert.deepEqual(await app.items(), ['Oval:200,100,30,30,0', 'Rectangle:100,100,36,24,0'])
+    const drawn = await app.page.evaluate(() =>
+      window.Konva.stages[0]!.find('.item-label')
+        .filter((t) => t.isVisible())
+        .map((t) => (t as unknown as { text(): string }).text())
+        .sort(),
+    )
+    assert.deepEqual(drawn, ['Oval', 'Rectangle'])
     assert.match(
       await app.page.$eval('[data-item-properties]', (el) => el.textContent ?? ''),
       /^Oval/,
@@ -57,10 +64,10 @@ describe('item properties and custom shapes', () => {
     assert.equal(await prop('rotation'), '90°')
     await app.chord('Control+z')
     await app.chord('Control+z')
-    assert.deepEqual(await app.items(), ['item:100,100,54,30,0'])
-    assert.equal(await prop('label'), '') // the field follows undo
+    assert.deepEqual(await app.items(), ['Rectangle:100,100,54,30,0'])
+    assert.equal(await prop('label'), 'Rectangle') // the field follows undo
     await app.chord('Control+z')
-    assert.deepEqual(await app.items(), ['item:100,100,54,24,0'])
+    assert.deepEqual(await app.items(), ['Rectangle:100,100,54,24,0'])
   })
 
   it('Escape and unreadable values put the field back without an edit', async () => {
@@ -69,7 +76,7 @@ describe('item properties and custom shapes', () => {
     await setProp('width', '40', 'Escape')
     await setProp('height', 'big')
     await app.page.click('[data-item-properties]') // blur
-    assert.deepEqual(await app.items(), ['item:100,100,30,30,0'])
+    assert.deepEqual(await app.items(), ['Oval:100,100,30,30,0'])
     assert.equal(await prop('width'), '2\' 6"')
     assert.equal(await prop('height'), '2\' 6"')
     // The item is still there and selected: Escape in a field doesn't reach the editor.
@@ -83,7 +90,7 @@ describe('item properties and custom shapes', () => {
     assert.equal(await prop('width'), '91 cm')
     await setProp('width', '254') // bare numbers are centimetres in metric plans
     await setProp('height', "2'")
-    assert.deepEqual(await app.items(), ['item:100,100,100,24,0'])
+    assert.deepEqual(await app.items(), ['Rectangle:100,100,100,24,0'])
     assert.equal(await prop('width'), '2.54 m')
   })
 
