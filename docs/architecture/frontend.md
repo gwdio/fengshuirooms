@@ -6,19 +6,19 @@
 
 Layout under `apps/web/src/`. Create directories as work lands; don't scaffold empty ones.
 
-| Module         | Responsibility                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence                      |
-| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta                          |
-| `walls/`       | The walls feature (room mode): data (`walls.ts`), canvas layer, handles, pen and opening tools, drags          |
-| `items/`       | The furniture feature (furniture mode): data (`items.ts`), catalog palette, layer with transformer, place tool |
-| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching                    |
-| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                                             |
-| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone                      |
-| `state/`       | Non-document UI stores: mode, tool and grid snap, selection, notices, sidebar view                             |
-| `panels/`      | Side panels, notice bar                                                                                        |
-| `overlays/`    | Planned: clearances, visibility view                                                                           |
-| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                                 |
+| Module         | Responsibility                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence                        |
+| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta                            |
+| `walls/`       | The walls feature (room mode): data (`walls.ts`), canvas layer, handles, pen and opening tools, drags            |
+| `items/`       | The furniture feature (furniture mode): data (`items.ts`), catalog palette, layer with rotate handle, place tool |
+| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching                      |
+| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                                               |
+| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone                        |
+| `state/`       | Non-document UI stores: mode, tool and grid snap, selection, notices, sidebar view                               |
+| `panels/`      | Side panels, notice bar                                                                                          |
+| `overlays/`    | Planned: clearances, visibility view                                                                             |
+| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                                   |
 
 Pure logic (geometry, snapping, normalization, the document model, snapshots, migrations) lives in
 `packages/core`, not here.
@@ -188,8 +188,9 @@ store for this reason, and render code subscribes to it.
 
 Drags that change the plan (e.g. corner drags) keep their in-progress state in a store and render a
 preview (`previewWalls` in `walls/drag.ts`, `previewItems` in `items/drag.ts`), committing once on drop.
-Item resize/rotate uses a Konva `Transformer`, which scales and rotates the node itself; on release
-the node is put back as React last drew it and the result is committed from the document.
+Item rotation uses a Konva `Transformer` with only its rotate handle enabled. It rotates the node
+itself; on release the node is put back as React last drew it and the result is committed from the
+document.
 Preview and commit use the same core function, so what you see is what you get.
 
 Draggable Konva nodes whose position comes from props must be put back on drag end

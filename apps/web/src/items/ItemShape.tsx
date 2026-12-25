@@ -18,14 +18,7 @@ export function ItemShape({
 }) {
   const w = item.width * pxPerInch()
   const h = item.height * pxPerInch()
-  const fill = item.color ?? (item.layer === 'floor' ? ITEM_COLORS.floorFill : ITEM_COLORS.fill)
-  const outline = {
-    fill,
-    stroke,
-    strokeWidth,
-    // Rugs and other floor items: dashed, so furniture on them reads as on top.
-    dash: item.layer === 'floor' ? [6, 4] : undefined,
-  }
+  const outline = { fill: item.color ?? ITEM_COLORS.fill, stroke, strokeWidth }
   return (
     <>
       {item.shape === 'oval' ? (

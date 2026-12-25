@@ -7,10 +7,8 @@ import {
   itemCorners,
   labelPlacement,
   readableAngle,
-  MIN_ITEM_SIZE,
   normalizeRotation,
   snapRotation,
-  transformItem,
   translateItems,
 } from './items.ts'
 
@@ -91,21 +89,6 @@ describe('edits', () => {
     const [copy] = duplicateItems([item(), item({ id: 'b' })], ['a'])
     expect(copy!.id).not.toBe('a')
     expect(copy!.position).toEqual({ x: DUPLICATE_OFFSET, y: DUPLICATE_OFFSET })
-  })
-
-  it('clamps transforms to the minimum size', () => {
-    const t = transformItem(item(), {
-      position: { x: 1, y: 2 },
-      width: -3,
-      height: 30,
-      rotation: 375,
-    })
-    expect(t).toMatchObject({
-      width: MIN_ITEM_SIZE,
-      height: 30,
-      rotation: 15,
-      position: { x: 1, y: 2 },
-    })
   })
 })
 

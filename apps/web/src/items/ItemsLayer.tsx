@@ -1,27 +1,27 @@
-import { MIN_ITEM_SIZE, ROTATION_STEP, type PlacedItem, type Point } from '@space-planner/core'
+import { ROTATION_STEP, type PlacedItem, type Point } from '@space-planner/core'
 import type Konva from 'konva'
 import { useEffect, useRef } from 'react'
 import { Group, Layer, Transformer } from 'react-konva'
 import { trackPointerOffCanvas } from '../editor/deleteZone.ts'
 import { setStageCursor } from '../editor/stageCursor.ts'
-import { pxPerInch, toScreen, toWorld, useViewport } from '../editor/viewport.ts'
+import { pxPerInch, toScreen, useViewport } from '../editor/viewport.ts'
 import { useHeldKey } from '../input/useKeyboard.ts'
 import type { Tool } from '../state/editorStore.ts'
 import { useSelection } from '../state/selectionStore.ts'
 import { previewItems, setItemDrag, useItemDrag } from './drag.ts'
 import { ITEM_COLORS } from './colors.ts'
 import { ItemShape } from './ItemShape.tsx'
-import { deleteItems, getItems, transformItem, translateItems, useItems } from './items.ts'
+import { deleteItems, getItems, rotateItem, translateItems, useItems } from './items.ts'
 
 // Placed furniture on the canvas. In furniture mode's Select: click to select (Shift toggles),
-// drag to move the selection (off the canvas to delete), and a single selected item gets handles
-// to resize and rotate (15° steps; Shift for any angle). In room mode items are faded and inert.
+// drag to move the selection (off the canvas to delete), and a single selected item gets a handle
+// to rotate it (15° steps; Shift for any angle). Items aren't resizable (catalog sizes for now).
+// Drawn in document order: no z-layering yet. In room mode items are faded and inert.
 //
 // Each item is a Group named "item" carrying `itemId`, `itemLabel`, and its world geometry as a `world` attr
 // ([x, y, width, height, rotation]) for browser tests. Its child group, id `item-<id>`, is placed
 // at the item's centre and rotated; the Transformer works on that.
 
-const LAYER_ORDER = { floor: 0, furniture: 1, elevated: 2 } as const
 const ROTATION_SNAPS = Array.from({ length: 360 / ROTATION_STEP }, (_, i) => i * ROTATION_STEP)
 
 export function ItemsLayer({ tool, active }: { tool: Tool; active: boolean }) {
@@ -30,14 +30,13 @@ export function ItemsLayer({ tool, active }: { tool: Tool; active: boolean }) {
   const items = previewItems(useItems(), drag)
   const selectedIds = useSelection((s) => s.selectedIds)
   const editable = active && tool === 'select'
-  const ordered = [...items].sort((a, b) => LAYER_ORDER[a.layer] - LAYER_ORDER[b.layer])
   const deleting = drag?.outside ? drag.ids : []
   const single = selectedIds.length === 1 ? selectedIds[0] : undefined
   const transformable = editable && !drag && items.some((it) => it.id === single)
 
   return (
     <Layer name="items" listening={editable} opacity={active ? 1 : 0.35}>
-      {ordered.map((item) => (
+      {items.map((item) => (
         <ItemNode
           key={item.id}
           item={item}
@@ -69,7 +68,7 @@ function ItemNode({
       opacity={deleting ? 0.4 : 1}
       {...interaction(item.id)}
     >
-      <Group id={`item-${item.id}`} x={at.x} y={at.y} rotation={item.rotation}>
+      <Group id={`item-${item.id}`} name="item-body" x={at.x} y={at.y} rotation={item.rotation}>
         <ItemShape
           item={item}
           stroke={
@@ -82,7 +81,7 @@ function ItemNode({
   )
 }
 
-/** Resize and rotate handles for one item. Commits once, when the handle is released. */
+/** The rotate handle for one item. Commits once, when the handle is released. */
 function ItemTransformer({ id }: { id: string }) {
   const ref = useRef<Konva.Transformer>(null)
   const free = useHeldKey('Shift')
@@ -101,33 +100,21 @@ function ItemTransformer({ id }: { id: string }) {
       rotationSnaps={free ? [] : ROTATION_SNAPS}
       rotationSnapTolerance={ROTATION_STEP / 2}
       shiftBehavior="none"
-      keepRatio={false}
+      enabledAnchors={[]}
       flipEnabled={false}
       ignoreStroke
       rotateAnchorOffset={24}
       anchorSize={9}
       anchorStroke={ITEM_COLORS.selected}
       borderStroke={ITEM_COLORS.selected}
-      boundBoxFunc={(oldBox, box) =>
-        Math.abs(box.width) < MIN_ITEM_SIZE * pxPerInch() ||
-        Math.abs(box.height) < MIN_ITEM_SIZE * pxPerInch()
-          ? oldBox
-          : box
-      }
       onTransformEnd={() => {
         const node = ref.current?.nodes()[0]
         const item = getItems().find((it) => it.id === id)
         if (!node || !item) return
-        const next = {
-          position: toWorld({ x: node.x(), y: node.y() }),
-          width: item.width * node.scaleX(),
-          height: item.height * node.scaleY(),
-          rotation: node.rotation(),
-        }
+        const rotation = node.rotation()
         // Put the node back as React last drew it; the commit re-renders it from the document.
-        const at = toScreen(item.position)
-        node.setAttrs({ x: at.x, y: at.y, rotation: item.rotation, scaleX: 1, scaleY: 1 })
-        transformItem(id, next)
+        node.rotation(item.rotation)
+        rotateItem(id, rotation)
       }}
     />
   )

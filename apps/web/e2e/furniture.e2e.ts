@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { useApp } from './harness.ts'
 
-// Room / furniture modes and placed furniture: placing, moving, rotating, resizing, deleting,
+// Room / furniture modes and placed furniture: placing, moving, rotating, deleting,
 // duplicating, and what each mode locks.
 
 describe('modes and furniture', () => {
@@ -60,15 +60,15 @@ describe('modes and furniture', () => {
   it('P and Up/Down use the current mode’s elements', async () => {
     await app.key('2')
     await app.key('p')
-    assert.match(await app.pressed(), /Place · Queen bed/)
+    assert.match(await app.pressed(), /Place · Twin bed/)
     await app.key('ArrowDown')
-    assert.match(await app.pressed(), /Place · Nightstand/)
+    assert.match(await app.pressed(), /Place · Full bed/)
     await app.key('1')
     await app.key('p')
     assert.match(await app.pressed(), /Place · Wall/)
     await app.key('2')
     await app.key('p')
-    assert.match(await app.pressed(), /Place · Nightstand/) // remembered per mode
+    assert.match(await app.pressed(), /Place · Full bed/) // remembered per mode
   })
 
   it('dragging a catalog item in drops it, selected, at its default size', async () => {
@@ -103,15 +103,18 @@ describe('modes and furniture', () => {
 
   it('shift-click adds to the selection and dragging moves every selected item', async () => {
     await app.key('2')
-    await app.dropFromPanel('item:nightstand', 60, 60)
-    await app.dropFromPanel('item:nightstand', 120, 60)
+    await app.dropFromPanel('item:dining-chair', 60, 60)
+    await app.dropFromPanel('item:dining-chair', 120, 60)
     await app.click(60, 60)
     await app.page.keyboard.down('Shift')
     await app.click(120, 60)
     await app.page.keyboard.up('Shift')
     assert.match(await app.selectionLabel(), /2 selected/)
     await app.drag(60, 60, 60, 100)
-    assert.deepEqual(await app.items(), ['Nightstand:120,100,20,16,0', 'Nightstand:60,100,20,16,0'])
+    assert.deepEqual(await app.items(), [
+      'Dining chair:120,100,18,20,0',
+      'Dining chair:60,100,18,20,0',
+    ])
   })
 
   it('rotating snaps to 15°; holding Shift rotates freely', async () => {
@@ -147,54 +150,58 @@ describe('modes and furniture', () => {
           return a > 180 ? a - 360 : a
         }),
       )
-    /** Rotates the selected item by dragging its handle to a point `dx`, `dy` px from (cx, cy) in. */
-    const rotateTo = async (cx: number, cy: number, dx: number, dy: number) => {
-      const [x, y] = app.canvasPx(cx * 4 + dx, cy * 4 + dy)
-      await dragPage(await anchor('rotater'), { x, y })
+    /** Rotates the selected item by dragging its handle to `dx`, `dy` px from its centre (any zoom). */
+    const rotateTo = async (dx: number, dy: number) => {
+      const c = await app.page.evaluate(() => {
+        const stage = window.Konva.stages[0]!
+        const body = stage.findOne('.item-body')!.getAbsolutePosition()
+        const r = stage.container().getBoundingClientRect()
+        return { x: r.x + body.x, y: r.y + body.y }
+      })
+      await dragPage(await anchor('rotater'), { x: c.x + dx, y: c.y + dy })
     }
 
     // Plenty of room: horizontal whichever way the table is turned.
     await app.dropFromPanel('item:coffee-table', 100, 100)
-    await rotateTo(100, 100, 120, 0) // 90°
+    await rotateTo(120, 0) // 90°
     assert.equal(geometry((await app.items())[0]!)[4], 90)
     assert.deepEqual(await labelAngles(), [0])
     await app.key('Delete')
 
-    // A bookshelf on end is too narrow for horizontal text: the label runs along it, reading
-    // bottom to top (-90°) whether the shelf is turned 90° or 270°.
-    await app.dropFromPanel('item:bookshelf', 100, 100)
+    // Zoomed out, a bench on end is too narrow for horizontal text: the label runs along it,
+    // reading bottom to top (-90°) whether the bench is turned 90° or 270°.
+    for (let i = 0; i < 3; i++) await app.chord('Control+-')
+    await app.dropFromPanel('item:dining-bench', 100, 100)
     assert.deepEqual(await labelAngles(), [0])
-    await rotateTo(100, 100, 120, 0)
+    await rotateTo(120, 0)
     assert.equal(geometry((await app.items())[0]!)[4], 90)
     assert.deepEqual(await labelAngles(), [-90])
-    await rotateTo(100, 100, -120, 0)
+    await rotateTo(-120, 0)
     assert.equal(geometry((await app.items())[0]!)[4], 270)
     assert.deepEqual(await labelAngles(), [-90])
   })
 
-  it('dragging a side handle resizes, keeping the opposite side put', async () => {
+  it('items have a rotate handle but no resize handles', async () => {
     await app.key('2')
     await app.dropFromPanel('item:coffee-table', 100, 100)
-    const from = await anchor('middle-right')
-    await dragPage(from, { x: from.x + 40, y: from.y }) // 10″ wider
-    const [x, y, w, h, r] = geometry((await app.items())[0]!)
-    assert.ok(Math.abs(w! - 58) < 0.1, `width ${w}`)
-    assert.ok(Math.abs(x! - 105) < 0.1, `x ${x}`)
-    assert.deepEqual([y, h, r], [100, 24, 0])
-    await app.chord('Control+z')
-    assert.deepEqual(await app.items(), ['Coffee table:100,100,48,24,0'])
+    const shown = await app.page.evaluate(() =>
+      ['rotater', 'middle-right', 'top-left', 'bottom-center'].map(
+        (n) => window.Konva.stages[0]!.findOne(`.${n}`)?.isVisible() ?? false,
+      ),
+    )
+    assert.deepEqual(shown, [true, false, false, false])
   })
 
   it('Delete and dragging off the canvas remove items', async () => {
     await app.key('2')
-    await app.dropFromPanel('item:desk', 60, 60)
-    await app.dropFromPanel('item:desk', 160, 60)
+    await app.dropFromPanel('item:dining-table-4', 60, 60)
+    await app.dropFromPanel('item:dining-table-4', 160, 60)
     await app.key('Delete')
-    assert.deepEqual(await app.items(), ['Desk:60,60,48,24,0'])
+    assert.deepEqual(await app.items(), ['Dining table (4):60,60,48,30,0'])
     await app.dragOut(60, 60)
     assert.deepEqual(await app.items(), [])
     await app.chord('Control+z')
-    assert.deepEqual(await app.items(), ['Desk:60,60,48,24,0'])
+    assert.deepEqual(await app.items(), ['Dining table (4):60,60,48,30,0'])
   })
 
   it('Ctrl+D duplicates the selection, offset, and selects the copy', async () => {

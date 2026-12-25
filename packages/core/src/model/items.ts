@@ -17,7 +17,7 @@ const SHAPES: readonly ItemShape[] = ['rect', 'oval']
 const LAYERS: readonly Layer[] = ['floor', 'furniture', 'elevated']
 const FACINGS: readonly Facing[] = ['north', 'south', 'east', 'west']
 
-/** Smallest width or depth an item can be resized to, inches. */
+/** Smallest width or depth an item can have, inches. */
 export const MIN_ITEM_SIZE = 1
 /** Rotation snap step, degrees (Shift for free rotation). */
 export const ROTATION_STEP = 15
@@ -128,20 +128,6 @@ export function duplicateItems(items: readonly PlacedItem[], ids: readonly strin
       id: newId(),
       position: { x: it.position.x + DUPLICATE_OFFSET, y: it.position.y + DUPLICATE_OFFSET },
     }))
-}
-
-/** An item resized and/or rotated in place: sizes clamped to MIN_ITEM_SIZE, rotation normalized. */
-export function transformItem(
-  item: PlacedItem,
-  next: { position: Point; width: number; height: number; rotation: number },
-): PlacedItem {
-  return {
-    ...item,
-    position: next.position,
-    width: Math.max(MIN_ITEM_SIZE, next.width),
-    height: Math.max(MIN_ITEM_SIZE, next.height),
-    rotation: normalizeRotation(next.rotation),
-  }
 }
 
 /** Where an item's label goes: its on-screen angle and the longest it may be before truncating. */

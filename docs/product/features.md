@@ -59,16 +59,19 @@ Doors and windows are segments of the wall itself ([ADR-0013](../decisions/0013-
 
 ## Furniture placement
 
-- Drag a catalog item in, or click it and then click the canvas: one is placed at its default size,
-  selected, and the tool returns to Select
+- Drag a catalog item in, or click it and then click the canvas: one is placed at its catalog size,
+  selected, and the tool returns to Select. For now the catalog is a short hardcoded list (twin, full,
+  queen, and king beds; a few tables, chairs, and rugs) and pieces are fixed-size
 - Click to select, Shift-click to add/remove; drag to move every selected item
-- A single selected item gets handles: resize from the sides and corners, rotate with the handle
-  above it (15° steps; hold Shift for any angle)
+- A single selected item gets a rotate handle above it (15° steps; hold Shift for any angle). No
+  resize handles: furniture isn't resizable yet
 - Delete / Backspace or drag off the canvas removes; Ctrl/⌘+D duplicates (offset 1′, copy selected)
-- Items show their label, and a heavier line on their front side (sofas, desks, dressers). The label
+- Items show their label, and a heavier line on their front side (chairs). The label
   stays horizontal when it fits inside the item; otherwise it runs along the item's longer side,
   turned so it never reads upside down; vertical labels read bottom to top, so every label
   sits in the same arc (-90° up to, not including, 90°), truncated with … if needed
+- Items draw in the order they were placed; floor/furniture/elevated layering comes with Layers
+  (below, Phase 2)
 - Snap to grid, walls, and other furniture edges (not yet)
 - Type-to-input dimensions (not yet)
 - Custom shapes: rectangle and oval with adjustable dimensions (not yet)

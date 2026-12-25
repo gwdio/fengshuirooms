@@ -1,7 +1,7 @@
 import {
   duplicateItems as duplicateItemsIn,
   itemCollection,
-  transformItem as transformItemIn,
+  normalizeRotation,
   translateItems as translateItemsIn,
   type PlacedItem,
   type Point,
@@ -51,22 +51,15 @@ export function translateItems(ids: readonly string[], delta: Point): void {
   )
 }
 
-/** Resizes and/or rotates one item in place. */
-export function transformItem(
-  id: string,
-  next: { position: Point; width: number; height: number; rotation: number },
-): void {
+/** Turns one item about its centre. */
+export function rotateItem(id: string, rotation: number): void {
   const items = getItems()
   const item = items.find((it) => it.id === id)
-  if (!item) return
-  const changed = transformItemIn(item, next)
-  const label =
-    changed.width !== item.width || changed.height !== item.height
-      ? `Resize ${describe([item])}`
-      : `Rotate ${describe([item])}`
+  const next = normalizeRotation(rotation)
+  if (!item || next === item.rotation) return
   commitItems(
-    items.map((it) => (it.id === id ? changed : it)),
-    label,
+    items.map((it) => (it.id === id ? { ...it, rotation: next } : it)),
+    `Rotate ${describe([item])}`,
   )
 }
 
