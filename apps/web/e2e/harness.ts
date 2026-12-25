@@ -33,8 +33,12 @@ export interface App {
   click(x: number, y: number): Promise<void>
   /** Press at (x1,y1), move in steps, release at (x2,y2). */
   drag(x1: number, y1: number, x2: number, y2: number): Promise<void>
-  /** Picks a tool from the elements panel ('wall' | 'door' | 'window'). */
+  /** Picks a tool from the elements panel ('wall' | 'door' | 'window' | 'item:<catalogId>'). */
   tool(name: string): Promise<void>
+  /** Switches mode with the header switch. */
+  mode(mode: 'room' | 'furniture'): Promise<void>
+  /** The active mode, from the header switch. */
+  currentMode(): Promise<string>
   /** Drags an entry from the elements panel and drops it on the canvas at (x, y) inches. */
   dropFromPanel(name: string, x: number, y: number): Promise<void>
   /** Drags whatever is at (x, y) off the canvas and releases it over the elements panel. */
@@ -48,6 +52,8 @@ export interface App {
   walls(): Promise<string[]>
   /** Like walls(), prefixed with the segment kind: "door:42,24,78,24". */
   segments(): Promise<string[]>
+  /** Placed items as "label:x,y,width,height,rotation" (inches, degrees), sorted. */
+  items(): Promise<string[]>
   /** Text of the pressed toolbar buttons, e.g. "Select V | Grid snap on G". */
   pressed(): Promise<string>
   gridLabel(): Promise<string>
@@ -144,12 +150,19 @@ export function useApp(): App {
     await app.page.mouse.up()
   }
   const paletteCenter = async (name: string) => {
-    const box = await (await app.page.$(`[data-palette="${name}"]`))!.boundingBox()
+    const entry = (await app.page.$(`[data-palette="${name}"]`))!
+    await entry.evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
+    const box = await entry.boundingBox()
     return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
   }
   app.tool = async (name) => {
     await app.page.click(`[data-palette="${name}"]`)
   }
+  app.mode = async (mode) => {
+    await app.page.click(`[data-mode="${mode}"]`)
+  }
+  app.currentMode = async () =>
+    app.page.$eval('[data-mode][aria-checked="true"]', (b) => b.getAttribute('data-mode') ?? '')
   app.dropFromPanel = async (name, x, y) => {
     const from = await paletteCenter(name)
     await app.page.mouse.move(from.x, from.y)
@@ -158,7 +171,8 @@ export function useApp(): App {
     await app.page.mouse.up()
   }
   app.dragOut = async (x, y) => {
-    const panel = await paletteCenter('window')
+    const box = await (await app.page.$('[data-elements-panel]'))!.boundingBox()
+    const panel = { x: box!.x + box!.width / 2, y: box!.y + 120 }
     await settle()
     await app.page.mouse.move(...screen(x, y))
     await app.page.mouse.down()
@@ -183,13 +197,27 @@ export function useApp(): App {
   app.segments = async () =>
     app.page.evaluate(() => {
       type WorldLine = { getAttr(k: string): number[] }
-      const layer = window.Konva.stages[0]!.getLayers()[1]!
-      return layer
+      const layer = window.Konva.stages[0]!.findOne('.walls')!
+      return (layer as unknown as { getChildren(): { name(): string }[] })
         .getChildren()
         .map((g) => {
           const line = (g as unknown as { getChildren(): WorldLine[] }).getChildren()[0]!
           const world = line.getAttr('world').map((v) => Math.round(v * 1000) / 1000)
           return `${g.name()}:${world.join(',')}`
+        })
+        .sort()
+    })
+  app.items = async () =>
+    app.page.evaluate(() => {
+      const layer = window.Konva.stages[0]!.findOne('.items')
+      if (!layer) return []
+      const round = (v: number) => Math.round(v * 1000) / 1000
+      return (layer as unknown as { find(sel: string): { getAttr(k: string): unknown }[] })
+        .find('.item')
+        .map((g) => {
+          const world = (g.getAttr('world') as number[]).map(round)
+          const label = (g.getAttr('itemLabel') as string | undefined) ?? 'item'
+          return `${label}:${world.join(',')}`
         })
         .sort()
     })
@@ -205,14 +233,15 @@ export function useApp(): App {
     const { handles, corners } = await app.page.evaluate(() => {
       const stage = window.Konva.stages[0]!
       const corners = new Set<string>()
-      for (const g of stage.getLayers()[1]!.getChildren()) {
+      const walls = stage.findOne('.walls') as unknown as { getChildren(): unknown[] }
+      for (const g of walls.getChildren()) {
         const p = (g as unknown as { getChildren(): { points(): number[] }[] })
           .getChildren()[0]!
           .points()
         corners.add(`${p[0]},${p[1]}`)
         corners.add(`${p[2]},${p[3]}`)
       }
-      const layer = stage.getLayers()[2]
+      const layer = stage.findOne('.handles') as InstanceType<typeof window.Konva.Layer> | undefined
       const handles = layer
         ? layer
             .getChildren()

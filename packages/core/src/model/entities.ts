@@ -51,9 +51,13 @@ export interface Layout {
   name: string
 }
 
+/**
+ * A piece of furniture on the plan (collection `items`, model/items.ts). Phase 2's layouts will add
+ * a `layoutId` (with a migration); walls are shared by every layout.
+ */
 export interface PlacedItem {
   id: string
-  layoutId: string
+  /** The catalog entry it was made from; absent for custom shapes. Sizes are copied, not linked. */
   catalogId?: string
   shape: ItemShape
   /** Center of the item. */

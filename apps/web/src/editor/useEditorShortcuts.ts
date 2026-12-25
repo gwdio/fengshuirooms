@@ -4,7 +4,7 @@ import { useKeyBindings } from '../input/useKeyboard.ts'
 import { useEditorStore } from '../state/editorStore.ts'
 import { useSelection } from '../state/selectionStore.ts'
 import { EDITOR_TOOLS } from './editorTools.ts'
-import { deleteEntities } from './features.ts'
+import { deleteEntities, duplicateEntities } from './features.ts'
 import { fitToPlan, resetZoom, zoomBy } from './viewport.ts'
 
 /** App-wide editor shortcuts. Tool-specific keys are registered by the tool itself. */
@@ -70,6 +70,24 @@ export function useEditorShortcuts() {
       run: () => {
         deleteEntities(useSelection.getState().selectedIds)
       },
+    },
+    {
+      keys: ['Mod+d'],
+      description: 'Duplicate selection',
+      when: () =>
+        useEditorStore.getState().tool === 'select' &&
+        useSelection.getState().selectedIds.length > 0,
+      run: () => {
+        const copies = duplicateEntities(useSelection.getState().selectedIds)
+        if (copies.length === 0) return false
+        useSelection.getState().select(copies)
+      },
+    },
+    { keys: ['1'], description: 'Room mode', run: () => useEditorStore.getState().setMode('room') },
+    {
+      keys: ['2'],
+      description: 'Furniture mode',
+      run: () => useEditorStore.getState().setMode('furniture'),
     },
     {
       keys: ['Escape'],

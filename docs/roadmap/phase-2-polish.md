@@ -8,7 +8,7 @@
 - [ ] Snap to other furniture edges
 - [ ] Auto clearances (door swing, drawer, chair pullout) + user-drawn clearances, global toggle
 - [ ] Annotations (sticky notes)
-- [ ] Multiple layouts per plan + switcher (A/B comparison)
+- [ ] Multiple layouts per plan + switcher (A/B comparison). A layout holds furniture only; walls are shared by every layout (items gain a `layoutId`, with a migration)
 - [ ] Room templates: rectangle, L-shape, studio with alcove
 - [ ] Catalog to ~80 items; recents/favorites in the panel
 - [ ] Link sharing: a "Shared plans" group in the plan menu for plans opened from a share link (the plan carries an owner id in its meta and the link); "My plans" stays the default

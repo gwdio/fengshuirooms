@@ -12,8 +12,8 @@ and this doc disagree.
 | ------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `meta`        | `PlanMeta` | Live. A single entity `plan`: name, units, createdAt                                                                          |
 | `walls`       | `Wall`     | Live (v2). Straight segments of kind `wall`, `door`, or `window` ([ADR-0013](../decisions/0013-openings-as-wall-segments.md)) |
-| `layouts`     | Layout     | Planned: named furniture arrangements                                                                                         |
-| `items`       | PlacedItem | Planned: furniture, referencing `layoutId`                                                                                    |
+| `items`       | PlacedItem | Live (v1). Placed furniture: rect or oval, centre `position`, `width` × `height`, `rotation`; no `layoutId` yet               |
+| `layouts`     | Layout     | Planned (Phase 2): named furniture arrangements. Items gain `layoutId` (migration); walls are shared by every layout          |
 | `clearances`  | Clearance  | Planned: referencing `itemId`                                                                                                 |
 | `annotations` | Annotation | Planned                                                                                                                       |
 

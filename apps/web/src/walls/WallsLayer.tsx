@@ -2,10 +2,9 @@ import { formatLength, wallLength, type Point, type Units, type Wall } from '@sp
 import type Konva from 'konva'
 import { Group, Layer, Line } from 'react-konva'
 import { useMeta } from '../doc/meta.ts'
-import { useEditorStore } from '../state/editorStore.ts'
 import { useSelection } from '../state/selectionStore.ts'
 import { deleteSegments, getWalls, slideOpening, translateWalls, useWalls } from './walls.ts'
-import { isOverCanvas } from '../editor/canvasElement.ts'
+import { trackPointerOffCanvas } from '../editor/deleteZone.ts'
 import { pendingDeleteIds, previewWalls, setDrag, useEditDrag } from './drag.ts'
 import { LengthLabel } from '../editor/LengthLabel.tsx'
 import { snapSlide, snapWallTranslation } from './snapping.ts'
@@ -22,7 +21,7 @@ const BACKGROUND = '#ffffff'
 // coordinates as a `world` attr; browser tests read geometry from it (screen points depend on
 // zoom/pan), and the group's `name` is the segment kind.
 
-export function WallsLayer() {
+export function WallsLayer({ selectable }: { selectable: boolean }) {
   const drag = useEditDrag((s) => s.drag)
   useViewport() // redraw on zoom/pan
   const walls = previewWalls(useWalls(), drag)
@@ -30,7 +29,6 @@ export function WallsLayer() {
   const { units } = useMeta()
   const selectedIds = useSelection((s) => s.selectedIds)
   const select = useSelection((s) => s.select)
-  const selectable = useEditorStore((s) => s.tool === 'select')
   // Openings draw over the plain walls so their gap covers the walls' rounded ends.
   const ordered = [
     ...walls.filter((w) => w.kind === 'wall'),
@@ -38,7 +36,7 @@ export function WallsLayer() {
   ]
 
   return (
-    <Layer listening={selectable}>
+    <Layer name="walls" listening={selectable}>
       {ordered.map((wall) => {
         const selected = selectedIds.includes(wall.id)
         const onSelect = (additive: boolean) =>
@@ -189,26 +187,14 @@ function DoorSwing(props: {
   )
 }
 
-/**
- * Keeps the drag's `outside` flag in sync with where the pointer really is. Konva stops reporting
- * drag movement once the pointer leaves the stage, so it can't tell us when it comes back.
- */
+/** Keeps the drag's `outside` flag in sync with where the pointer really is. */
 let stopTrackingOutside = () => {}
 function trackOutside() {
-  stopTrackingOutside()
-  const onMove = (e: PointerEvent | MouseEvent) => {
+  stopTrackingOutside = trackPointerOffCanvas((outside) => {
     const drag = useEditDrag.getState().drag
     if (!drag || drag.kind === 'corner') return
-    const outside = !isOverCanvas({ x: e.clientX, y: e.clientY })
     if (outside !== drag.outside) setDrag({ ...drag, outside })
-  }
-  window.addEventListener('mousemove', onMove, true)
-  window.addEventListener('pointermove', onMove, true)
-  stopTrackingOutside = () => {
-    window.removeEventListener('mousemove', onMove, true)
-    window.removeEventListener('pointermove', onMove, true)
-    stopTrackingOutside = () => {}
-  }
+  })
 }
 
 /** Pointer position at the last mousedown on a segment; the origin for drags. */

@@ -28,7 +28,7 @@ export function CornerHandles() {
   )
 
   return (
-    <Layer>
+    <Layer name="handles">
       {endpointsOf(walls).map((corner) => (
         <CornerHandle
           key={key(corner)}

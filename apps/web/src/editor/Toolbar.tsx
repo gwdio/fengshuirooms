@@ -1,38 +1,43 @@
 import { redo, undo, useHistory } from '../doc/history.ts'
 import { useHeldKey } from '../input/useKeyboard.ts'
-import { useEditorStore, type Tool } from '../state/editorStore.ts'
+import { useEditorStore, type Mode, type Tool } from '../state/editorStore.ts'
 import { EDITOR_TOOLS } from './editorTools.ts'
 import { paletteEntries } from './features.ts'
+import { lastElement as lastElementIn } from './palette.ts'
 
 // Wall, door, and window are picked from the elements panel; the toolbar keeps Select and
 // explains whatever tool is active.
-const HINTS: Record<'select' | 'pan', string> = {
-  select:
-    'P places the last used element · click to select · drag a wall to move it on its own · drag a door/window to slide it · drag a corner to move every wall there (only the selected ones, if any) · Delete or drag off the canvas removes (doors/windows become wall)',
-  pan: 'Drag to move around · tap Space or Esc to go back · hold Space in any tool to pan briefly',
+const SELECT_HINTS: Record<Mode, string> = {
+  room: 'P places the last used element · click to select · drag a wall to move it on its own · drag a door/window to slide it · drag a corner to move every wall there (only the selected ones, if any) · Delete or drag off the canvas removes (doors/windows become wall)',
+  furniture:
+    'P places the last used item · click to select · drag to move · drag the handles to resize or rotate (15° steps, hold Shift for any angle) · Ctrl/⌘+D duplicates · Delete or drag off the canvas removes',
 }
+const PAN_HINT =
+  'Drag to move around · tap Space or Esc to go back · hold Space in any tool to pan briefly'
 
 /** What the toolbar says about the active tool; element tools describe themselves. */
-function hintFor(tool: Tool): string {
-  if (tool === 'select' || tool === 'pan') return HINTS[tool]
+function hintFor(tool: Tool, mode: Mode): string {
+  if (tool === 'select') return SELECT_HINTS[mode]
+  if (tool === 'pan') return PAN_HINT
   return paletteEntries().find((e) => e.tool === tool)?.hint ?? ''
 }
 
 export function Toolbar() {
   const tool = useEditorStore((s) => s.tool)
-  const lastElement = useEditorStore((s) => s.lastElement)
+  const mode = useEditorStore((s) => s.mode)
+  const lastElement = useEditorStore((s) => lastElementIn(s.mode, s.lastElements))
   const snapToGrid = useEditorStore((s) => s.snapToGrid)
   const toggleSnapToGrid = useEditorStore((s) => s.toggleSnapToGrid)
   // What snapping will actually do right now, with Shift's inversion applied.
   const gridActive = snapToGrid !== useHeldKey('Shift')
-  const hint = hintFor(tool)
+  const hint = hintFor(tool, mode)
 
   return (
     <div className="flex min-w-0 items-center gap-3">
       <div className="flex shrink-0 gap-1" role="toolbar" aria-label="Tools">
         {EDITOR_TOOLS.map((t) => {
           const active = t.isActive(tool)
-          const label = t.label({ lastElement })
+          const label = t.label({ mode, lastElement })
           return (
             <button
               key={t.id}

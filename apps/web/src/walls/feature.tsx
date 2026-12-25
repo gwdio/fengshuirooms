@@ -12,6 +12,7 @@ import { deleteSegments, getWalls } from './walls.ts'
 
 export const wallsFeature: EditorFeature = {
   id: 'walls',
+  mode: 'room',
   palette: WALL_PALETTE,
   Layers: WallLayers,
   useTool(tool, done) {

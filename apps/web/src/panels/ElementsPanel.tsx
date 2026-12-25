@@ -1,23 +1,28 @@
 import { useDeleteZone } from '../editor/deleteZone.ts'
 import { paletteEntries, type PaletteEntry } from '../editor/features.ts'
-import { stepEntry } from '../editor/palette.ts'
+import { lastElement, stepEntry } from '../editor/palette.ts'
 import { PRIORITY } from '../input/keyboard.ts'
 import { useKeyBindings } from '../input/useKeyboard.ts'
-import { isElementTool, useEditorStore } from '../state/editorStore.ts'
+import { isElementTool, useEditorStore, type Mode } from '../state/editorStore.ts'
 import { beginPaletteDrag, cancelPaletteDrag, usePaletteDrag } from '../editor/paletteDrag.ts'
 
-// Left side panel. Tabs are ready for more groups (furniture, …); for now there's one tab with
-// everything. Entries: click to pick the tool, drag onto the canvas to drop one in. Dragging
-// something off the canvas deletes it; while that's armed this panel shows a delete zone.
+// Left side panel: the current mode's palette (room: walls, doors, windows; furniture: the
+// catalog, grouped by category). Entries: click to pick the tool, drag onto the canvas to drop one
+// in. Dragging something off the canvas deletes it; while that's armed this panel shows a delete
+// zone.
 
-const TABS = [{ id: 'elements', label: 'Elements' }] as const
+const TITLES: Record<Mode, string> = { room: 'Room', furniture: 'Furniture' }
+const HELP: Record<Mode, string> = {
+  room: 'P: place the last used element · ↑/↓: switch element',
+  furniture: 'P: place the last used item · ↑/↓: switch item',
+}
 
 export function ElementsPanel() {
   const tool = useEditorStore((s) => s.tool)
+  const mode = useEditorStore((s) => s.mode)
   const paletteDrag = usePaletteDrag((s) => s.drag)
   const deleting = useDeleteZone((s) => s.armed)
-  const tab = TABS[0]
-  const entries = paletteEntries()
+  const groups = groupEntries(paletteEntries(mode))
 
   useKeyBindings([
     // For now every Up/Down goes to this panel. When other things want arrows (nudging, lists),
@@ -44,27 +49,27 @@ export function ElementsPanel() {
   ])
 
   return (
-    <aside className="relative flex w-56 shrink-0 flex-col border-r border-gray-200 bg-gray-50">
-      <div role="tablist" className="flex border-b border-gray-200 px-2 pt-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={t.id === tab.id}
-            className="rounded-t border border-b-0 border-gray-200 bg-white px-3 py-1 text-xs font-semibold tracking-wide text-gray-600 uppercase"
-          >
-            {t.label}
-          </button>
+    <aside
+      data-elements-panel
+      className="relative flex w-56 shrink-0 flex-col border-r border-gray-200 bg-gray-50"
+    >
+      <h2 className="border-b border-gray-200 px-3 py-2 text-xs font-semibold tracking-wide text-gray-600 uppercase">
+        {TITLES[mode]}
+      </h2>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {groups.map(([group, entries]) => (
+          <section key={group ?? ''} className="mb-2">
+            {group && <h3 className="px-1 pt-1 pb-1 text-xs font-medium text-gray-500">{group}</h3>}
+            <ul className="space-y-1">
+              {entries.map((entry) => (
+                <PaletteItem key={entry.id} entry={entry} active={tool === entry.tool} />
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
-      <ul className="space-y-1 p-2" role="tabpanel">
-        {entries.map((entry) => (
-          <PaletteItem key={entry.id} entry={entry} active={tool === entry.tool} />
-        ))}
-      </ul>
-      <p className="space-y-1 px-3 text-xs text-gray-400">
-        <span className="block">P: place the last used element · ↑/↓: switch element</span>
+      <p className="space-y-1 border-t border-gray-200 px-3 py-2 text-xs text-gray-400">
+        <span className="block">{HELP[mode]}</span>
         <span className="block">Drag something off the canvas to delete it.</span>
       </p>
 
@@ -124,8 +129,20 @@ function DragChip({ entryId, x, y }: { entryId: string; x: number; y: number }) 
   )
 }
 
+/** Entries by `group`, keeping first-appearance order (ungrouped ones under no heading). */
+function groupEntries(entries: readonly PaletteEntry[]): [string | undefined, PaletteEntry[]][] {
+  const groups = new Map<string | undefined, PaletteEntry[]>()
+  for (const entry of entries) {
+    const list = groups.get(entry.group) ?? []
+    list.push(entry)
+    groups.set(entry.group, list)
+  }
+  return [...groups]
+}
+
 /** Up/Down: from an element tool, move to the previous/next entry; from Select, act like P. */
 function stepElement(direction: 1 | -1) {
-  const { tool, lastElement, setTool } = useEditorStore.getState()
-  setTool(isElementTool(tool) ? stepEntry(tool, direction).tool : lastElement)
+  const { tool, mode, setTool } = useEditorStore.getState()
+  const next = isElementTool(tool) ? stepEntry(tool, direction).tool : lastElement(mode)
+  if (next) setTool(next)
 }
