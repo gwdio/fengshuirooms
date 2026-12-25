@@ -1,40 +1,80 @@
 import {
   catalog,
+  customItem,
   itemFromCatalog,
-  type CatalogItem,
+  type ItemShape,
   type PlacedItem,
   type Point,
 } from '@space-planner/core'
 import type { PaletteEntry } from '../editor/features.ts'
 import { toWorld } from '../editor/viewport.ts'
-import { CatalogIcon, ItemGhost } from './PaletteVisuals.tsx'
-import { addItem } from './items.ts'
+import { ItemGhost, ItemIcon } from './PaletteVisuals.tsx'
+import { addItem, shapeName } from './items.ts'
 
-// The furniture catalog as elements panel entries, grouped by category. Tool ids are
-// `item:<catalogId>`.
+// Furniture as elements panel entries: the catalog grouped by category, then custom shapes. Tool
+// ids are `item:<catalogId>` and `item:custom-<shape>`.
 
-/** The item a catalog entry would place with its centre at `stage` (px). */
-export function catalogItemAt(entry: CatalogItem, stage: Point): PlacedItem {
-  return itemFromCatalog(catalog, entry, toWorld(stage))
+/** Something the panel can place: a catalog piece or a custom shape. */
+interface ItemTemplate {
+  tool: string
+  label: string
+  group: string | undefined
+  shape: ItemShape
+  width: number
+  height: number
+  /** A new item centred at `world` (inches). */
+  make(world: Point): PlacedItem
 }
 
 export function itemTool(catalogId: string): string {
   return `item:${catalogId}`
 }
 
-export const ITEM_PALETTE: readonly PaletteEntry[] = catalog.items.map((entry) => ({
-  id: itemTool(entry.id),
-  label: entry.name,
-  description: 'Click, then click to place, or drag in',
-  hint: `Click to place a ${entry.name.toLowerCase()} · Esc exits`,
-  tool: itemTool(entry.id),
-  group: catalog.categories.find((c) => c.id === entry.categoryId)?.name,
-  Icon: () => <CatalogIcon entry={entry} />,
-  ghost: (stage) => <ItemGhost item={catalogItemAt(entry, stage)} />,
-  drop: (stage) => addItem(catalogItemAt(entry, stage)),
-}))
+const TEMPLATES: readonly ItemTemplate[] = [
+  ...catalog.items.map((entry) => ({
+    tool: itemTool(entry.id),
+    label: entry.name,
+    group: catalog.categories.find((c) => c.id === entry.categoryId)?.name,
+    shape: entry.shape,
+    width: entry.defaultW,
+    height: entry.defaultH,
+    make: (world: Point) => itemFromCatalog(catalog, entry, world),
+  })),
+  ...(['rect', 'oval'] as const).map((shape) => {
+    const sample = customItem(shape, { x: 0, y: 0 })
+    return {
+      tool: itemTool(`custom-${shape}`),
+      label: shapeName(shape),
+      group: 'Custom',
+      shape,
+      width: sample.width,
+      height: sample.height,
+      make: (world: Point) => customItem(shape, world),
+    }
+  }),
+]
 
-/** The catalog entry behind an `item:` tool. */
-export function catalogEntryFor(tool: string): CatalogItem | undefined {
-  return catalog.items.find((e) => itemTool(e.id) === tool)
+/** The template behind an `item:` tool. */
+export function templateFor(tool: string): ItemTemplate | undefined {
+  return TEMPLATES.find((t) => t.tool === tool)
 }
+
+/** The item a template would place with its centre at `stage` (px). */
+export function templateItemAt(template: ItemTemplate, stage: Point): PlacedItem {
+  return template.make(toWorld(stage))
+}
+
+export const ITEM_PALETTE: readonly PaletteEntry[] = TEMPLATES.map((t) => ({
+  id: t.tool,
+  label: t.label,
+  description:
+    t.group === 'Custom'
+      ? 'Click, then click to place, or drag in; size it in Properties'
+      : 'Click, then click to place, or drag in',
+  hint: `Click to place a ${t.label.toLowerCase()} · Esc exits`,
+  tool: t.tool,
+  group: t.group,
+  Icon: () => <ItemIcon shape={t.shape} width={t.width} height={t.height} />,
+  ghost: (stage) => <ItemGhost item={templateItemAt(t, stage)} />,
+  drop: (stage) => addItem(templateItemAt(t, stage)),
+}))

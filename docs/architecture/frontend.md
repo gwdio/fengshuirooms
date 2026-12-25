@@ -6,19 +6,19 @@
 
 Layout under `apps/web/src/`. Create directories as work lands; don't scaffold empty ones.
 
-| Module         | Responsibility                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence                        |
-| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta                            |
-| `walls/`       | The walls feature (room mode): data (`walls.ts`), canvas layer, handles, pen and opening tools, drags            |
-| `items/`       | The furniture feature (furniture mode): data (`items.ts`), catalog palette, layer with rotate handle, place tool |
-| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching                      |
-| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                                               |
-| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone                        |
-| `state/`       | Non-document UI stores: mode, tool and grid snap, selection, notices, sidebar view                               |
-| `panels/`      | Side panels, notice bar                                                                                          |
-| `overlays/`    | Planned: clearances, visibility view                                                                             |
-| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                                   |
+| Module         | Responsibility                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boot.ts`      | Startup: registers collections, settings, session state, and editor features; persistence                                                           |
+| `doc/`         | The open document: store, change stream (`onChanges`), collection registry, plan meta                                                               |
+| `walls/`       | The walls feature (room mode): data (`walls.ts`), canvas layer, handles, pen and opening tools, drags                                               |
+| `items/`       | The furniture feature (furniture mode): data (`items.ts`), catalog + custom-shape palette, layer with rotate handle, place tool, properties section |
+| `persistence/` | Generic engine: saves/restores registered collections and settings; plan list and switching                                                         |
+| `input/`       | Keyboard engine (below). `keyboard.ts` is DOM-free and unit-tested                                                                                  |
+| `editor/`      | Generic editor: Konva stage, feature registry, viewport, tools, palette drag, delete zone                                                           |
+| `state/`       | Non-document UI stores: mode, tool and grid snap, selection, notices, sidebar view                                                                  |
+| `panels/`      | Side panels, notice bar                                                                                                                             |
+| `overlays/`    | Planned: clearances, visibility view                                                                                                                |
+| `collab/`      | Planned (V2): WebSocket sync as another change-stream consumer                                                                                      |
 
 Pure logic (geometry, snapping, normalization, the document model, snapshots, migrations) lives in
 `packages/core`, not here.

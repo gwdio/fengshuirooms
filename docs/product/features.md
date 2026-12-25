@@ -73,8 +73,14 @@ Doors and windows are segments of the wall itself ([ADR-0013](../decisions/0013-
 - Items draw in the order they were placed; floor/furniture/elevated layering comes with Layers
   (below, Phase 2)
 - Snap to grid, walls, and other furniture edges (not yet)
-- Type-to-input dimensions (not yet)
-- Custom shapes: rectangle and oval with adjustable dimensions (not yet)
+- Custom shapes: Rectangle (3′ × 2′) and Oval (2′ 6″ round) under Custom at the end of the
+  panel, placed like catalog pieces, unlabelled; their size is typed in the properties panel
+- Properties panel (one item selected): name and size; Label (empty removes it), Width and Depth
+  (custom shapes only; catalog pieces show their fixed size), Rotation in degrees, and a fill
+  color from a few swatches. Fields save on Enter or leaving the field, one undo step each;
+  Escape or a value that can't be read puts the field back. Lengths display in the plan's units
+  and accept either system: `5' 3"`, `5ft 3in`, `63"`, `160 cm`, `1.6 m`; a bare number is inches
+  in imperial plans and centimetres in metric ones. Several items selected: no section yet
 
 ## Layers
 
