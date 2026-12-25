@@ -70,6 +70,26 @@ describe('item properties and custom shapes', () => {
     assert.deepEqual(await app.items(), ['Rectangle:100,100,54,24,0'])
   })
 
+  it('a short label is drawn, whatever the shape or rotation', async () => {
+    await app.key('2')
+    await app.dropFromPanel('item:custom-rect', 100, 100)
+    await app.dropFromPanel('item:custom-oval', 200, 100)
+    for (const [x, rotation] of [
+      [100, '90'],
+      [200, '0'],
+    ] as const) {
+      await app.click(x, 100)
+      await setProp('label', 'TV')
+      await setProp('rotation', rotation)
+    }
+    const drawn = await app.page.evaluate(() =>
+      window.Konva.stages[0]!.find('.item-label').map((t) =>
+        (t as unknown as { text(): string }).text(),
+      ),
+    )
+    assert.deepEqual(drawn, ['TV', 'TV'])
+  })
+
   it('Escape and unreadable values put the field back without an edit', async () => {
     await app.key('2')
     await app.dropFromPanel('item:custom-oval', 100, 100)
